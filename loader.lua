@@ -269,10 +269,27 @@ local function openMenu()
             TweenService:Create(btnStroke, TweenInfo.new(0.2), {Color = Color3.fromRGB(70, 70, 100), Transparency = 0.5}):Play()
         end)
 
+        -- (Inside loader.lua, update the button click logic)
         btn.MouseButton1Click:Connect(function()
             TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3 = Color3.fromRGB(60, 160, 60)}):Play()
             task.wait(0.2)
             TweenService:Create(btn, TweenInfo.new(0.3), {BackgroundColor3 = Color3.fromRGB(35, 35, 50)}):Play()
+            
+            -- HIDE THE LOADER WHEN A SCRIPT IS CLICKED
+            if mainFrame then mainFrame.Visible = false end
+            if toggleBtn then toggleBtn.Visible = false end
+            isMenuOpen = false
+            
+            local body = downloadScript(callback)
+            if body then
+                local executorLoadstring = xeno and xeno.loadstring or loadstring
+                local func, err = executorLoadstring(body)
+                if func then
+                    local success, runErr = pcall(func)
+                    if not success then warn("[SemHub] Error: " .. tostring(runErr)) end
+                end
+            end
+        end)
             
             local body = downloadScript(callback)
             if body then
