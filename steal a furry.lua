@@ -1,7 +1,8 @@
 -- ============================================================
--- EGG NEST TELEPORTER (TOGGLE SWITCH)
+-- EGG NEST TELEPORTER (BYPASS PHYSICS)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local LP = Players.LocalPlayer
@@ -11,9 +12,11 @@ local oldGui = CoreGui:FindFirstChild("EggTeleportGui")
 if oldGui then oldGui:Destroy() end
 
 local isTeleporting = false
+local targetPos = nil
+local moveConnection = nil
 
 -- ============================================================
--- GET NEST (No Yielding)
+-- GET NEST
 -- ============================================================
 local function getRandomNestPosition()
     local world = Workspace:FindFirstChild("World1")
@@ -37,40 +40,61 @@ local function getRandomNestPosition()
 end
 
 -- ============================================================
--- TOGGLE LOGIC
+-- TELEPORT LOGIC
 -- ============================================================
 local function toggleTeleport(state)
     isTeleporting = state
     
+    local char = LP.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    
+    if not hrp or not hum then return end
+
     if isTeleporting then
-        task.spawn(function()
-            while isTeleporting do
-                local targetPos = getRandomNestPosition()
+        -- Disable gravity and freeze physics so they can't rubberband us
+        hum.PlatformStand = true
+        hrp.Anchored = true
+        
+        targetPos = getRandomNestPosition()
+        if not targetPos then
+            isTeleporting = false
+            hrp.Anchored = false
+            hum.PlatformStand = false
+            return
+        end
+
+        -- Use RenderStepped to move 10 studs every 0.5 seconds precisely
+        local lastMoveTime = tick()
+        
+        if moveConnection then moveConnection:Disconnect() end
+        moveConnection = RunService.RenderStepped:Connect(function()
+            if not isTeleporting or not targetPos then return end
+            
+            if tick() - lastMoveTime >= 0.5 then
+                lastMoveTime = tick()
                 
-                if targetPos then
-                    local char = LP.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    
-                    if hrp then
-                        -- Teleport in chunks
-                        local currentPos = hrp.Position
-                        while isTeleporting and (targetPos - currentPos).Magnitude > 10 do
-                            local direction = (targetPos - currentPos).Unit
-                            hrp.CFrame = CFrame.new(currentPos + (direction * 10))
-                            task.wait(0.5) -- 500ms delay
-                            currentPos = hrp.Position
-                        end
-                        
-                        -- Snap to final position
-                        if isTeleporting then
-                            hrp.CFrame = CFrame.new(targetPos)
-                        end
-                    end
+                local currentPos = hrp.Position
+                local distance = (targetPos - currentPos).Magnitude
+                
+                if distance <= 10 then
+                    hrp.CFrame = CFrame.new(targetPos)
+                    -- Pick a new nest immediately when we arrive
+                    targetPos = getRandomNestPosition()
+                else
+                    local direction = (targetPos - currentPos).Unit
+                    hrp.CFrame = CFrame.new(currentPos + (direction * 10))
                 end
-                
-                task.wait(0.5) -- Wait before picking a new nest
             end
         end)
+    else
+        -- Stop teleporting and restore physics
+        if moveConnection then
+            moveConnection:Disconnect()
+            moveConnection = nil
+        end
+        hrp.Anchored = false
+        hum.PlatformStand = false
     end
 end
 
@@ -120,7 +144,7 @@ closeCorner.CornerRadius = UDim.new(0, 4)
 closeCorner.Parent = closeBtn
 
 closeBtn.MouseButton1Click:Connect(function()
-    isTeleporting = false
+    toggleTeleport(false)
     gui:Destroy()
 end)
 
