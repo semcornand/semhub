@@ -1,10 +1,12 @@
 -- ============================================================
--- WORKING ESP (EGGS & NESTS)
+-- WORKING ESP (SOCKS & PLAYERS)
 -- ============================================================
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
-local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 
+-- Clean up old GUI
 local oldGui = CoreGui:FindFirstChild("XenoESP")
 if oldGui then oldGui:Destroy() end
 
@@ -14,75 +16,68 @@ espGui.ResetOnSpawn = false
 espGui.Parent = CoreGui
 
 local espActive = false
-local espHighlights = {}
-local updateConnection = nil
+local espEntries = {} -- [object] = Highlight
 
 -- ============================================================
 -- ESP LOGIC
 -- ============================================================
 local function clearESP()
-    for _, hl in pairs(espHighlights) do
+    for _, hl in pairs(espEntries) do
         pcall(function() hl:Destroy() end)
     end
-    espHighlights = {}
+    espEntries = {}
 end
 
 local function updateESP()
     if not espActive then return end
     
-    -- We use a dictionary to track which objects already have highlights
     local currentObjects = {}
 
-    local world = Workspace:FindFirstChild("World1")
-    if not world then return end
-
-    -- 1. Highlight Eggs (Red)
-    local eggsFolder = world:FindFirstChild("Eggs")
-    if eggsFolder then
-        for _, egg in ipairs(eggsFolder:GetChildren()) do
-            if egg:IsA("Model") or egg:IsA("BasePart") then
-                currentObjects[egg] = true
-                if not espHighlights[egg] then
+    -- 1. Highlight Socks (Green)
+    local socksFolder = Workspace:FindFirstChild("ChristmasSocks")
+    if socksFolder then
+        for _, sock in ipairs(socksFolder:GetChildren()) do
+            if sock:IsA("Model") or sock:IsA("BasePart") or sock:IsA("MeshPart") then
+                currentObjects[sock] = true
+                if not espEntries[sock] then
                     local hl = Instance.new("Highlight")
-                    hl.Adornee = egg
-                    hl.FillColor = Color3.fromRGB(255, 50, 50)
-                    hl.OutlineColor = Color3.fromRGB(255, 50, 50)
-                    hl.FillTransparency = 0.5
-                    hl.OutlineTransparency = 0
-                    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                    hl.Parent = egg
-                    espHighlights[egg] = hl
-                end
-            end
-        end
-    end
-
-    -- 2. Highlight Nests (Green)
-    local nestsFolder = world:FindFirstChild("Nests")
-    if nestsFolder then
-        for _, nest in ipairs(nestsFolder:GetDescendants()) do
-            if nest:IsA("BasePart") and nest.Name == "Part" then
-                currentObjects[nest] = true
-                if not espHighlights[nest] then
-                    local hl = Instance.new("Highlight")
-                    hl.Adornee = nest
-                    hl.FillColor = Color3.fromRGB(50, 255, 50)
+                    hl.Adornee = sock
+                    hl.FillColor = Color3.fromRGB(50, 255, 50) -- Green
                     hl.OutlineColor = Color3.fromRGB(50, 255, 50)
                     hl.FillTransparency = 0.5
                     hl.OutlineTransparency = 0
                     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                    hl.Parent = nest
-                    espHighlights[nest] = hl
+                    hl.Parent = sock
+                    espEntries[sock] = hl
                 end
             end
         end
     end
 
-    -- 3. Cleanup old highlights (if object despawned)
-    for obj, hl in pairs(espHighlights) do
-        if not currentObjects[obj] then
+    -- 2. Highlight Players/Bots (Red)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Players.LocalPlayer and plr.Character then
+            local char = plr.Character
+            if not espEntries[char] then
+                local hl = Instance.new("Highlight")
+                hl.Adornee = char
+                hl.FillColor = Color3.fromRGB(255, 50, 50) -- Red
+                hl.OutlineColor = Color3.fromRGB(255, 50, 50)
+                hl.FillTransparency = 0.5
+                hl.OutlineTransparency = 0
+                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                hl.Parent = char
+                espEntries[char] = hl
+            end
+            currentObjects[char] = true
+        end
+    end
+
+    -- 3. Cleanup old highlights
+    for obj, hl in pairs(espEntries) do
+        if not currentObjects[obj] and not obj:IsDescendantOf(socksFolder or Workspace) then
             pcall(function() hl:Destroy() end)
-            espHighlights[obj] = nil
+            espEntries[obj] = nil
         end
     end
 end
@@ -105,7 +100,7 @@ corner.Parent = frame
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, 0, 0, 20)
-title.Text = "Highlight ESP"
+title.Text = "Socks & Players ESP"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.BackgroundTransparency = 1
 title.Font = Enum.Font.GothamBold
@@ -126,20 +121,22 @@ local btnCorner = Instance.new("UICorner")
 btnCorner.CornerRadius = UDim.new(0, 4)
 btnCorner.Parent = toggleBtn
 
+-- Update Loop
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if espActive then
+            updateESP()
+        end
+    end
+end)
+
 toggleBtn.MouseButton1Click:Connect(function()
     espActive = not espActive
     if espActive then
         toggleBtn.Text = "ESP: ON"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 40)
-        
-        -- Run update immediately, then loop every second
         updateESP()
-        updateConnection = task.spawn(function()
-            while espActive do
-                task.wait(1)
-                updateESP()
-            end
-        end)
     else
         toggleBtn.Text = "ESP: OFF"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
@@ -147,4 +144,4 @@ toggleBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-print("[Highlight ESP] Loaded successfully.")
+print("[ESP] Socks & Players loaded.")
