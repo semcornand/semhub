@@ -1,18 +1,58 @@
 -- ============================================================
--- STEAL A FURRY (GUI ONLY)
+-- STEAL A FURRY (10x10 PLATFORM AT YOUR POSITION)
 -- ============================================================
-local Players = game:GetService("Players")
-local LP = Players.LocalPlayer
-local PlayerGui = LP:WaitForChild("PlayerGui")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
 
--- Clean up old GUI
-local oldGui = PlayerGui:FindFirstChild("FurryPlatformGui")
+-- Clean up old GUI if it exists
+local oldGui = CoreGui:FindFirstChild("FurryPlatformGui")
 if oldGui then oldGui:Destroy() end
 
+local platformActive = false
+local platformFolder = nil
+
+local function spawnPlatform()
+    if platformFolder then
+        platformFolder:Destroy()
+    end
+
+    platformFolder = Instance.new("Folder")
+    platformFolder.Name = "FurryPlatform"
+    platformFolder.Parent = Workspace
+
+    -- Get the player's current position
+    local char = game.Players.LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    
+    if not hrp then
+        warn("[Steal a Furry] Could not find your character!")
+        return
+    end
+
+    local centerPos = hrp.Position
+    
+    -- Create a single 10x10 stud part
+    local part = Instance.new("Part")
+    part.Size = Vector3.new(10, 1, 10)
+    part.Position = centerPos
+    part.Anchored = true
+    part.CanCollide = true
+    part.Material = Enum.Material.SmoothPlastic
+    part.Color = Color3.fromRGB(100, 100, 100)
+    part.TopSurface = Enum.SurfaceType.Smooth
+    part.BottomSurface = Enum.SurfaceType.Smooth
+    part.Parent = platformFolder
+    
+    print("[Steal a Furry] 10x10 platform spawned at your position.")
+end
+
+-- ============================================================
+-- GUI (Parented to CoreGui so it always shows)
+-- ============================================================
 local gui = Instance.new("ScreenGui")
 gui.Name = "FurryPlatformGui"
 gui.ResetOnSpawn = false
-gui.Parent = PlayerGui
+gui.Parent = CoreGui
 
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 200, 0, 80)
@@ -30,7 +70,7 @@ corner.Parent = frame
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -30, 0, 20)
 title.BackgroundTransparency = 1
-title.Text = "Steal a Furry GUI"
+title.Text = "Steal a Furry Platform"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -53,6 +93,9 @@ closeCorner.Parent = closeBtn
 
 closeBtn.MouseButton1Click:Connect(function()
     gui:Destroy()
+    if platformFolder then
+        platformFolder:Destroy()
+    end
 end)
 
 local toggleBtn = Instance.new("TextButton")
@@ -71,14 +114,20 @@ btnCorner.CornerRadius = UDim.new(0, 4)
 btnCorner.Parent = toggleBtn
 
 toggleBtn.MouseButton1Click:Connect(function()
-    -- The button does nothing right now, just toggles text
-    if toggleBtn.Text == "Platform OFF" then
+    platformActive = not platformActive
+    
+    if platformActive then
         toggleBtn.Text = "Platform ON"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 40)
+        spawnPlatform()
     else
         toggleBtn.Text = "Platform OFF"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+        if platformFolder then
+            platformFolder:Destroy()
+            platformFolder = nil
+        end
     end
 end)
 
-print("[Steal a Furry] GUI Only Loaded.")
+print("[Steal a Furry] Loaded. GUI ready.")
