@@ -1,158 +1,110 @@
 -- ============================================================
--- CLEANUP: REMOVE ANY PAST ESP
+-- XENO ESP (EGGS & NESTS)
 -- ============================================================
-for _, obj in ipairs(game:GetDescendants()) do
-    if obj:IsA("Highlight") or obj.Name == "StealthESP" then
-        pcall(function() obj:Destroy() end)
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+
+local oldGui = CoreGui:FindFirstChild("XenoESP")
+if oldGui then oldGui:Destroy() end
+
+local espGui = Instance.new("ScreenGui")
+espGui.Name = "XenoESP"
+espGui.ResetOnSpawn = false
+espGui.Parent = CoreGui
+
+local espActive = false
+local espHighlights = {}
+
+local function clearESP()
+    for _, hl in ipairs(espHighlights) do
+        pcall(function() hl:Destroy() end)
     end
+    espHighlights = {}
 end
 
--- ============================================================
--- STEALTH CHAMS (HIGHLIGHTS DISGUISED)
--- ============================================================
-local RunService = game:GetService("RunService")
-local Workspace  = game:GetService("Workspace")
-local Camera     = Workspace.CurrentCamera
+local function createESP()
+    clearESP()
+    if not espActive then return end
 
-local Config = {
-    Enabled             = true,
-    PlayerColor         = Color3.fromRGB(255, 50, 50),   -- Red
-    SockColor           = Color3.fromRGB(50, 255, 50),   -- Green
-    GoldenSockColor     = Color3.fromRGB(255, 215, 0),   -- Gold
-    FillTransparency    = 0.5,
-    OutlineTransparency = 0.0,
-    MinDistance         = 5,
-    MaxDistance         = math.huge,
-}
+    local world = Workspace:FindFirstChild("World1")
+    if not world then return end
 
--- Create a hidden folder in the Camera to store Highlights safely
-local espFolder = Instance.new("Folder")
-espFolder.Name = "ClientVisuals"
-espFolder.Parent = Camera
-
-local ESP_Entries = {} 
-local unloaded = false
-
-local function createESP(model, espType)
-    if ESP_Entries[model] or unloaded then return end
-    
-    local e = { espType = espType }
-
-    local hl = Instance.new("Highlight")
-    -- DISGUISE: Name it something that looks like a normal Roblox UI element
-    hl.Name = "SelectionBox" 
-    hl.Adornee = model
-    
-    if espType == "Player" then
-        hl.FillColor = Config.PlayerColor
-        hl.OutlineColor = Config.PlayerColor
-    elseif espType == "GoldenSock" then
-        hl.FillColor = Config.GoldenSockColor
-        hl.OutlineColor = Config.GoldenSockColor
-    else
-        hl.FillColor = Config.SockColor
-        hl.OutlineColor = Config.SockColor
-    end
-    
-    hl.FillTransparency    = Config.FillTransparency
-    hl.OutlineTransparency = Config.OutlineTransparency
-    hl.DepthMode           = Enum.HighlightDepthMode.AlwaysOnTop
-    hl.Enabled             = false
-    
-    -- SAFETY: Parent to the Camera folder, not the character!
-    hl.Parent = espFolder 
-    
-    e.hl = hl
-    ESP_Entries[model] = e
-end
-
-local function removeESP(model)
-    local e = ESP_Entries[model]
-    if not e then return end
-    if e.hl then pcall(function() e.hl:Destroy() end) end
-    ESP_Entries[model] = nil
-end
-
-local function isGolden(part)
-    local nameLower = string.lower(part.Name)
-    if string.find(nameLower, "gold") or string.find(nameLower, "10x") then return true end
-    if part.Parent and part.Parent:IsA("Model") then
-        local parentName = string.lower(part.Parent.Name)
-        if string.find(parentName, "gold") or string.find(parentName, "10x") then return true end
-    end
-    if part:IsA("BasePart") then
-        local r, g, b = part.Color.R, part.Color.G, part.Color.B
-        if r > 0.5 and g > 0.3 and b < 0.5 then return true end
-        if part.Material == Enum.Material.Neon and r > 0.8 and g > 0.5 and b < 0.2 then return true end
-        if part.Material == Enum.Material.Foil or part.Material == Enum.Material.Metal then return true end
-    end
-    return false
-end
-
-local function scanObject(obj)
-    if not obj then return end
-    local isSock, isGoldenSock, isPlayer = false, false, false
-    local socksFolder = Workspace:FindFirstChild("ChristmasSocks")
-    
-    if socksFolder and obj:IsDescendantOf(socksFolder) then
-        if obj:IsA("Model") or obj:IsA("BasePart") or obj:IsA("MeshPart") then
-            isSock = true
-            if isGolden(obj) then
-                isGoldenSock = true
-            elseif obj:IsA("Model") then
-                for _, child in ipairs(obj:GetDescendants()) do
-                    if isGolden(child) then isGoldenSock = true; break end
-                end
+    -- Highlight Eggs (Red)
+    local eggsFolder = world:FindFirstChild("Eggs")
+    if eggsFolder then
+        for _, egg in ipairs(eggsFolder:GetChildren()) do
+            if egg:IsA("Model") or egg:IsA("BasePart") then
+                local hl = Instance.new("Highlight")
+                hl.Adornee = egg
+                hl.FillColor = Color3.fromRGB(255, 50, 50)
+                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                hl.Parent = egg
+                table.insert(espHighlights, hl)
             end
         end
-    else
-        if obj:IsA("Model") and obj:FindFirstChildOfClass("Humanoid") then
-            isPlayer = true
-        end
     end
 
-    if isGoldenSock then createESP(obj, "GoldenSock")
-    elseif isSock then createESP(obj, "Sock")
-    elseif isPlayer then createESP(obj, "Player") end
-end
-
-local function updateESP()
-    if unloaded then return end
-
-    if not Config.Enabled then
-        for _, e in pairs(ESP_Entries) do 
-            if e.hl then e.hl.Enabled = false end
-        end
-        return
-    end
-
-    local camPos = Camera.CFrame.Position
-
-    for model, e in pairs(ESP_Entries) do
-        if not model.Parent then
-            removeESP(model)
-            continue
-        end
-
-        local pos = model:IsA("Model") and model:GetBoundingBox().Position or model.Position
-        local dist = (camPos - pos).Magnitude
-
-        if e.hl then
-            if dist < Config.MinDistance or dist > Config.MaxDistance then
-                e.hl.Enabled = false
-            else
-                if not e.hl.Enabled then e.hl.Enabled = true end
+    -- Highlight Nests (Green)
+    local nestsFolder = world:FindFirstChild("Nests")
+    if nestsFolder then
+        for _, nest in ipairs(nestsFolder:GetDescendants()) do
+            if nest:IsA("BasePart") and nest.Name == "Part" then
+                local hl = Instance.new("Highlight")
+                hl.Adornee = nest
+                hl.FillColor = Color3.fromRGB(50, 255, 50)
+                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                hl.Parent = nest
+                table.insert(espHighlights, hl)
             end
         end
     end
 end
 
-RunService.RenderStepped:Connect(function() pcall(updateESP) end)
+-- ============================================================
+-- GUI
+-- ============================================================
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 180, 0, 60)
+frame.Position = UDim2.new(0.5, -90, 0.5, -30)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = espGui
 
-for _, obj in ipairs(Workspace:GetDescendants()) do scanObject(obj) end
-Workspace.DescendantAdded:Connect(function(obj) scanObject(obj) end)
-Workspace.DescendantRemoving:Connect(function(obj)
-    if ESP_Entries[obj] then removeESP(obj) end
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 20)
+title.Text = "Xeno ESP"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = frame
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -20, 0, 30)
+toggleBtn.Position = UDim2.new(0, 10, 0, 25)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+toggleBtn.Text = "ESP: OFF"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 13
+toggleBtn.Parent = frame
+
+toggleBtn.MouseButton1Click:Connect(function()
+    espActive = not espActive
+    if espActive then
+        toggleBtn.Text = "ESP: ON"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 40)
+        createESP()
+    else
+        toggleBtn.Text = "ESP: OFF"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+        clearESP()
+    end
 end)
 
-print("[ESP] Stealth Chams Loaded (Disguised Highlights).")
+print("[Xeno ESP] Loaded successfully.")
