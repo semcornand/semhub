@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (XENO-SAFE BEAUTIFUL UI)
+-- SEM HUB (XENO-SAFE WITH FLOATING TOGGLE)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -12,7 +12,10 @@ local GithubRepo = "semhub"
 local GithubBranch = "main" 
 
 local semGui = nil
+local toggleBtn = nil
+local mainFrame = nil
 local keybindConnection = nil
+local isMenuOpen = true
 
 -- ============================================================
 -- STEALTH HTTP REQUEST
@@ -63,12 +66,11 @@ local function downloadScript(fileName)
 end
 
 -- ============================================================
--- BEAUTIFUL GUI (OPTIMIZED FOR XENO)
+-- GUI CREATION
 -- ============================================================
 local function openMenu()
     if semGui and semGui.Parent then
         semGui:Destroy()
-        return
     end
 
     semGui = Instance.new("ScreenGui")
@@ -77,19 +79,54 @@ local function openMenu()
     semGui.IgnoreGuiInset = true
     semGui.Parent = LP:WaitForChild("PlayerGui")
     
-    -- Main Frame
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, 320, 0, 420)
-    frame.Position = UDim2.new(0.5, -160, 0.5, -210)
-    frame.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-    frame.BorderSizePixel = 0
-    frame.Active = true
-    frame.Draggable = true
-    frame.Parent = semGui
+    -- ============================================================
+    -- FLOATING TOGGLE BUTTON
+    -- ============================================================
+    toggleBtn = Instance.new("TextButton")
+    toggleBtn.Size = UDim2.new(0, 45, 0, 45)
+    toggleBtn.Position = UDim2.new(0, 20, 0.5, -22.5)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+    toggleBtn.Text = "S"
+    toggleBtn.TextColor3 = Color3.fromRGB(240, 240, 255)
+    toggleBtn.Font = Enum.Font.GothamBold
+    toggleBtn.TextSize = 18
+    toggleBtn.AutoButtonColor = false
+    toggleBtn.Active = true
+    toggleBtn.Draggable = true
+    toggleBtn.Parent = semGui
+
+    local toggleCorner = Instance.new("UICorner")
+    toggleCorner.CornerRadius = UDim.new(0, 12)
+    toggleCorner.Parent = toggleBtn
+
+    local toggleStroke = Instance.new("UIStroke")
+    toggleStroke.Color = Color3.fromRGB(80, 80, 120)
+    toggleStroke.Thickness = 1.5
+    toggleStroke.Transparency = 0.5
+    toggleStroke.Parent = toggleBtn
+
+    toggleBtn.MouseEnter:Connect(function()
+        TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 50, 70)}):Play()
+    end)
+    toggleBtn.MouseLeave:Connect(function()
+        TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(30, 30, 45)}):Play()
+    end)
+
+    -- ============================================================
+    -- MAIN MENU
+    -- ============================================================
+    mainFrame = Instance.new("Frame")
+    mainFrame.Size = UDim2.new(0, 320, 0, 420)
+    mainFrame.Position = UDim2.new(0.5, -160, 0.5, -210)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Active = true
+    mainFrame.Draggable = true
+    mainFrame.Parent = semGui
     
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 12)
-    corner.Parent = frame
+    corner.Parent = mainFrame
     
     local gradient = Instance.new("UIGradient")
     gradient.Color = ColorSequence.new{
@@ -97,13 +134,13 @@ local function openMenu()
         ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 15, 20))
     }
     gradient.Rotation = 90
-    gradient.Parent = frame
+    gradient.Parent = mainFrame
 
     local stroke = Instance.new("UIStroke")
     stroke.Color = Color3.fromRGB(80, 80, 120)
     stroke.Thickness = 1.5
     stroke.Transparency = 0.5
-    stroke.Parent = frame
+    stroke.Parent = mainFrame
 
     -- Top Bar
     local topBar = Instance.new("Frame")
@@ -111,7 +148,7 @@ local function openMenu()
     topBar.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
     topBar.BackgroundTransparency = 0.2
     topBar.BorderSizePixel = 0
-    topBar.Parent = frame
+    topBar.Parent = mainFrame
     
     local topCorner = Instance.new("UICorner")
     topCorner.CornerRadius = UDim.new(0, 12)
@@ -128,7 +165,7 @@ local function openMenu()
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.Parent = topBar
 
-    -- Close Button
+    -- Close Button (Hides Menu)
     local close = Instance.new("TextButton")
     close.Size = UDim2.new(0, 28, 0, 28)
     close.Position = UDim2.new(1, -38, 0, 11)
@@ -151,13 +188,19 @@ local function openMenu()
         TweenService:Create(close, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(200, 60, 60)}):Play()
     end)
     
-    close.MouseButton1Click:Connect(function()
-        semGui:Destroy()
-        if keybindConnection then
-            keybindConnection:Disconnect()
-            keybindConnection = nil
+    -- Toggle Logic
+    local function toggleMenu()
+        isMenuOpen = not isMenuOpen
+        mainFrame.Visible = isMenuOpen
+        if isMenuOpen then
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+        else
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
         end
-    end)
+    end
+
+    close.MouseButton1Click:Connect(toggleMenu)
+    toggleBtn.MouseButton1Click:Connect(toggleMenu)
 
     -- Script List
     local scroll = Instance.new("ScrollingFrame")
@@ -167,14 +210,13 @@ local function openMenu()
     scroll.BorderSizePixel = 0
     scroll.ScrollBarThickness = 4
     scroll.ScrollBarImageColor3 = Color3.fromRGB(100, 100, 140)
-    scroll.Parent = frame
+    scroll.Parent = mainFrame
 
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 8)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = scroll
 
-    -- Loading Text
     local loadingText = Instance.new("TextLabel")
     loadingText.Size = UDim2.new(1, -10, 0, 30)
     loadingText.Position = UDim2.new(0, 5, 0, 0)
@@ -185,7 +227,6 @@ local function openMenu()
     loadingText.TextSize = 14
     loadingText.Parent = scroll
 
-    -- YIELD so the GUI renders before fetching API
     task.wait(0.1)
 
     local function makeBtn(name, y, callback)
@@ -249,7 +290,7 @@ local function openMenu()
     end
 
     local scripts = fetchScriptList()
-    loadingText:Destroy() -- Remove loading text
+    loadingText:Destroy()
 
     if #scripts == 0 then
         local emptyLabel = Instance.new("TextLabel")
@@ -265,14 +306,15 @@ local function openMenu()
         for _, scriptData in ipairs(scripts) do
             makeBtn(scriptData.name, yOffset, scriptData.file)
             yOffset = yOffset + 48
-            
-            -- THE FIX: Yield every button creation to prevent Xeno memory crash
-            task.wait(0.05) 
+            task.wait(0.05) -- Yield to prevent Xeno crash
         end
     end
 
     task.wait(0.1)
     scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
+    
+    isMenuOpen = true
+    mainFrame.Visible = true
 end
 
 -- ============================================================
@@ -283,8 +325,20 @@ openMenu()
 keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.H then
-        openMenu()
+        if semGui and semGui.Parent then
+            isMenuOpen = not isMenuOpen
+            if mainFrame then mainFrame.Visible = isMenuOpen end
+            if toggleBtn then
+                if isMenuOpen then
+                    toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+                else
+                    toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+                end
+            end
+        else
+            openMenu()
+        end
     end
 end)
 
-print("[SemHub] Xeno-Safe Loaded.")
+print("[SemHub] Loaded with Floating Toggle.")
