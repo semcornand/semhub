@@ -11,9 +11,7 @@ local GithubUser = "semcornand"
 local GithubRepo = "semhub"
 local GithubBranch = "main" 
 
-local espEnabled = false
-local espGui = nil
-local espHighlights = {} 
+local semGui = nil
 
 -- ============================================================
 -- GITHUB API FETCHER
@@ -67,49 +65,18 @@ local function downloadScript(fileName)
 end
 
 -- ============================================================
--- ESP TOGGLE LOGIC
--- ============================================================
-local function toggleESP()
-    espEnabled = not espEnabled
-    if espEnabled then
-        local body = downloadScript("idk.lua") -- Change this if your ESP file has a different name
-        if body then
-            local func, err = loadstring(body)
-            if func then
-                local oldInstanceNew = Instance.new
-                Instance.new = function(class, parent)
-                    local obj = oldInstanceNew(class, parent)
-                    if class == "Highlight" then
-                        table.insert(espHighlights, obj)
-                    end
-                    return obj
-                end
-                local success, runErr = pcall(func)
-                Instance.new = oldInstanceNew
-                if not success then warn("[SemHub] ESP Error: " .. tostring(runErr)) end
-            end
-        end
-    else
-        for _, hl in ipairs(espHighlights) do
-            pcall(function() hl:Destroy() end)
-        end
-        espHighlights = {}
-    end
-end
-
--- ============================================================
 -- TERMINAL GUI
 -- ============================================================
 local function openMenu()
-    if espGui and espGui.Parent then
-        espGui:Destroy()
+    if semGui and semGui.Parent then
+        semGui:Destroy()
         return
     end
 
-    espGui = Instance.new("ScreenGui")
-    espGui.Name = "SemHubConsole"
-    espGui.ResetOnSpawn = false
-    espGui.Parent = LP:WaitForChild("PlayerGui")
+    semGui = Instance.new("ScreenGui")
+    semGui.Name = "SemHubConsole"
+    semGui.ResetOnSpawn = false
+    semGui.Parent = LP:WaitForChild("PlayerGui")
     
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(0, 300, 0, 350)
@@ -118,7 +85,7 @@ local function openMenu()
     frame.BorderSizePixel = 0
     frame.Active = true
     frame.Draggable = true
-    frame.Parent = espGui
+    frame.Parent = semGui
     
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, 0, 0, 30)
@@ -160,18 +127,7 @@ local function openMenu()
 
     local yOffset = 0
 
-    -- Add ESP Toggle manually since it has custom logic
-    local espBtn = makeBtn("Toggle ESP", yOffset, function()
-        toggleESP()
-        if espEnabled then
-            espBtn.Text = "> Toggle ESP [ON]"
-        else
-            espBtn.Text = "> Toggle ESP [OFF]"
-        end
-    end)
-    yOffset = yOffset + 35
-
-    -- Fetch and add all other scripts from GitHub
+    -- Fetch and add all scripts from GitHub
     local scripts = fetchScriptList()
     for _, scriptData in ipairs(scripts) do
         makeBtn("Run " .. scriptData.name, yOffset, function()
@@ -203,7 +159,7 @@ local function openMenu()
     close.Parent = frame
     
     close.MouseButton1Click:Connect(function()
-        espGui:Destroy()
+        semGui:Destroy()
     end)
 end
 
