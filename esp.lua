@@ -1,12 +1,11 @@
 -- ============================================================
--- UNIVERSAL ESP (PLAYERS, BOTS, SOCKS)
+-- UNIVERSAL STEALTH ESP (FIXED)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local Camera = Workspace.CurrentCamera
 local CoreGui = game:GetService("CoreGui")
 
--- Clean up old GUI
 local oldGui = CoreGui:FindFirstChild("ClientVisuals")
 if oldGui then oldGui:Destroy() end
 
@@ -16,26 +15,23 @@ espGui.ResetOnSpawn = false
 espGui.Parent = CoreGui
 
 local espActive = false
-local espEntries = {} -- [Model/Part] = Highlight
+local espEntries = {}
 local stealthFolder = Instance.new("Folder")
 stealthFolder.Name = "ESP_Highlights"
 stealthFolder.Parent = Camera
 
--- ============================================================
--- CREATION & CLEANUP
--- ============================================================
 local function createHighlight(obj, isSock)
     if espEntries[obj] then return end
     
     local hl = Instance.new("Highlight")
     hl.Adornee = obj
-    hl.Name = "SelectionBox" -- Disguised name
+    hl.Name = "SelectionBox"
     
     if isSock then
-        hl.FillColor = Color3.fromRGB(50, 255, 50) -- Green
+        hl.FillColor = Color3.fromRGB(50, 255, 50)
         hl.OutlineColor = Color3.fromRGB(50, 255, 50)
     else
-        hl.FillColor = Color3.fromRGB(255, 50, 50) -- Red
+        hl.FillColor = Color3.fromRGB(255, 50, 50)
         hl.OutlineColor = Color3.fromRGB(255, 50, 50)
     end
     
@@ -56,9 +52,6 @@ local function clearESP()
     end
 end
 
--- ============================================================
--- SCANNING LOGIC
--- ============================================================
 local function scanAll()
     if not espActive then return end
 
@@ -72,23 +65,18 @@ local function scanAll()
         end
     end
 
-    -- 2. Players & Bots
-    for _, obj in ipairs(Workspace:GetChildren()) do
+    -- 2. Players & Bots (Scans entire Workspace, including nested folders)
+    for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("Model") and obj ~= Players.LocalPlayer.Character then
             local isPlayer = false
             local isBot = false
             
-            -- Check for Camera (Players have a camera)
-            if obj:FindFirstChildOfClass("Camera") then
+            -- Check for Humanoid or Camera
+            if obj:FindFirstChildOfClass("Humanoid") or obj:FindFirstChildOfClass("Camera") then
                 isPlayer = true
             end
             
-            -- Check for Humanoid
-            if obj:FindFirstChildOfClass("Humanoid") then
-                isPlayer = true
-            end
-            
-            -- Check for Torso/UpperTorso/HumanoidRootPart (Bots)
+            -- Check for Torso, UpperTorso, or HumanoidRootPart
             if obj:FindFirstChild("Torso") or obj:FindFirstChild("UpperTorso") or obj:FindFirstChild("HumanoidRootPart") then
                 isBot = true
             end
@@ -100,9 +88,6 @@ local function scanAll()
     end
 end
 
--- ============================================================
--- GUI
--- ============================================================
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 200, 0, 80)
 frame.Position = UDim2.new(0.5, -100, 0.5, -40)
@@ -155,16 +140,11 @@ local btnCorner = Instance.new("UICorner")
 btnCorner.CornerRadius = UDim.new(0, 4)
 btnCorner.Parent = toggleBtn
 
--- ============================================================
--- LOOP
--- ============================================================
 task.spawn(function()
     while true do
         task.wait(1)
         if espActive then
             scanAll()
-            
-            -- Cleanup dead highlights
             for obj, hl in pairs(espEntries) do
                 if not obj.Parent then
                     pcall(function() hl:Destroy() end)
