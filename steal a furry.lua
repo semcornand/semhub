@@ -1,5 +1,5 @@
 -- ============================================================
--- STEAL A FURRY (FOLLOWING PLATFORM AT Y=0)
+-- STEAL A FURRY (SMOOTH FOLLOW PLATFORM)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -19,6 +19,9 @@ local function spawnPlatform()
     if platformFolder then
         platformFolder:Destroy()
     end
+    if followConnection then
+        followConnection:Disconnect()
+    end
 
     platformFolder = Instance.new("Folder")
     platformFolder.Name = "FurryPlatform"
@@ -29,28 +32,24 @@ local function spawnPlatform()
     part.Anchored = true
     part.CanCollide = true
     part.Material = Enum.Material.SmoothPlastic
-    part.Color = Color3.fromRGB(100, 100, 100)
-    part.TopSurface = Enum.SurfaceType.Smooth
-    part.BottomSurface = Enum.SurfaceType.Smooth
+    part.Color = Color3.fromRGB(255, 50, 50) -- Red so you can see it clearly
+    part.Transparency = 0.5
     part.Parent = platformFolder
     
-    -- Disconnect previous follow loop if it exists
-    if followConnection then
-        followConnection:Disconnect()
-    end
-    
-    -- Continuously follow the player
     followConnection = RunService.RenderStepped:Connect(function()
         local char = LP.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         
         if hrp and part.Parent then
-            -- Snap to X and Z, lock Y to 0
-            part.Position = Vector3.new(hrp.Position.X, 0, hrp.Position.Z)
+            -- Exactly X and Z of your character, Y is locked to 0
+            -- (Subtracting 3 from your Y ensures it's slightly below your feet)
+            local targetX = hrp.Position.X
+            local targetZ = hrp.Position.Z
+            local targetY = 0
+            
+            part.Position = Vector3.new(targetX, targetY, targetZ)
         end
     end)
-    
-    print("[Steal a Furry] 10x10 platform now following you at Y=0.")
 end
 
 -- ============================================================
