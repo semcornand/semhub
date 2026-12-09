@@ -2,7 +2,11 @@
 -- STEAL A FURRY (10M STUD PLATFORM)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+
+-- Clean up old GUI if it exists (in case they clicked twice)
+local oldGui = CoreGui:FindFirstChild("FurryPlatformGui")
+if oldGui then oldGui:Destroy() end
 
 local platformActive = false
 local platformFolder = nil
@@ -50,7 +54,7 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "FurryPlatformGui"
 gui.ResetOnSpawn = false
-gui.Parent = game:GetService("CoreGui")
+gui.Parent = CoreGui
 
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 200, 0, 80)
@@ -68,7 +72,7 @@ corner.Parent = frame
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -30, 0, 20)
 title.BackgroundTransparency = 1
-title.Text = "Steal a Furry"
+title.Text = "Steal a Furry Platform"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
@@ -91,6 +95,9 @@ closeCorner.Parent = closeBtn
 
 closeBtn.MouseButton1Click:Connect(function()
     gui:Destroy()
+    if platformFolder then
+        platformFolder:Destroy()
+    end
 end)
 
 local toggleBtn = Instance.new("TextButton")
@@ -125,4 +132,4 @@ toggleBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-print("[Steal a Furry] Loaded. Platform toggle ready.")
+print("[Steal a Furry] Loaded.")
