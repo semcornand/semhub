@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (OVERLAPS ESC MENU)
+-- SEM HUB (FIXED DRAGGING & NO SECOND GUI)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -77,12 +77,10 @@ local function openMenu()
     semGui.Name = "ClientVisuals"
     semGui.ResetOnSpawn = false
     semGui.IgnoreGuiInset = true
-    semGui.DisplayOrder = 999 -- Overlaps ESC menu
+    semGui.DisplayOrder = 999 
     semGui.Parent = LP:WaitForChild("PlayerGui")
     
-    -- ============================================================
     -- FLOATING TOGGLE BUTTON
-    -- ============================================================
     toggleBtn = Instance.new("TextButton")
     toggleBtn.Size = UDim2.new(0, 45, 0, 45)
     toggleBtn.Position = UDim2.new(0, 20, 0.5, -22.5)
@@ -113,16 +111,14 @@ local function openMenu()
         TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(30, 30, 45)}):Play()
     end)
 
-    -- ============================================================
     -- MAIN MENU
-    -- ============================================================
     mainFrame = Instance.new("Frame")
     mainFrame.Size = UDim2.new(0, 320, 0, 420)
     mainFrame.Position = UDim2.new(0.5, -160, 0.5, -210)
     mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
     mainFrame.BorderSizePixel = 0
     mainFrame.Active = true
-    mainFrame.Draggable = true
+    -- mainFrame.Draggable = true -- Removed to fix dragging conflict
     mainFrame.Parent = semGui
     
     local corner = Instance.new("UICorner")
@@ -143,12 +139,14 @@ local function openMenu()
     stroke.Transparency = 0.5
     stroke.Parent = mainFrame
 
-    -- Top Bar
+    -- Top Bar (Only draggable part)
     local topBar = Instance.new("Frame")
     topBar.Size = UDim2.new(1, 0, 0, 50)
     topBar.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
     topBar.BackgroundTransparency = 0.2
     topBar.BorderSizePixel = 0
+    topBar.Active = true
+    topBar.Draggable = true -- Top bar is draggable!
     topBar.Parent = mainFrame
     
     local topCorner = Instance.new("UICorner")
@@ -341,4 +339,4 @@ keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     end
 end)
 
-print("[SemHub] Loaded with ESC Overlap.")
+print("[SemHub] Loaded with Fixed Dragging.")
