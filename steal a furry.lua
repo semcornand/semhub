@@ -2,10 +2,12 @@
 -- STEAL A FURRY (10M STUD PLATFORM)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
-local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
 
--- Clean up old GUI if it exists (in case they clicked twice)
-local oldGui = CoreGui:FindFirstChild("FurryPlatformGui")
+-- Clean up old GUI if it exists
+local playerGui = LP:WaitForChild("PlayerGui")
+local oldGui = playerGui:FindFirstChild("FurryPlatformGui")
 if oldGui then oldGui:Destroy() end
 
 local platformActive = false
@@ -54,7 +56,8 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "FurryPlatformGui"
 gui.ResetOnSpawn = false
-gui.Parent = CoreGui
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui -- Changed from CoreGui to PlayerGui
 
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 200, 0, 80)
