@@ -12,55 +12,55 @@ if oldGui then oldGui:Destroy() end
 
 -- State variables
 local isTeleporting = false
-local teleportConnection = nil
+local teleportThread = nil
 
 -- ============================================================
 -- FIND A RANDOM NEST
 -- ============================================================
 local function getRandomNestPosition()
     local world = Workspace:FindFirstChild("World1")
-    if not world then return nil end
+    if not world then return nil, "World1 not found" end
     
     local nestSpawns = world:FindFirstChild("NestSpawns")
-    if not nestSpawns then return nil end
+    if not nestSpawns then return nil, "NestSpawns not found" end
 
     local spawns = nestSpawns:GetChildren()
-    if #spawns == 0 then return nil end
+    if #spawns == 0 then return nil, "No nests inside NestSpawns" end
 
-    -- Pick a random spawn
     local randomSpawn = spawns[math.random(1, #spawns)]
     
-    -- Get the position (works for Parts or Models)
     if randomSpawn:IsA("BasePart") then
         return randomSpawn.Position
     elseif randomSpawn:IsA("Model") and randomSpawn.PrimaryPart then
         return randomSpawn.PrimaryPart.Position
     end
     
-    return nil
+    return nil, "Nest has no valid Position"
 end
 
 -- ============================================================
--- TELEPORT IN CHUNKS (10 Studs / 500ms)
+-- TELEPORT LOGIC
 -- ============================================================
-local function startTeleport()
-    if isTeleporting then return end
+local function startTeleport(statusLabel)
+    local targetPos, err = getRandomNestPosition()
     
-    local targetPos = getRandomNestPosition()
     if not targetPos then
-        warn("[Egg TP] Could not find a valid NestSpawn!")
-        return
+        statusLabel.Text = "Error: " .. err
+        statusLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+        return false
     end
 
     isTeleporting = true
-    print("[Egg TP] Starting teleport to: " .. tostring(targetPos))
-
-    teleportConnection = task.spawn(function()
+    statusLabel.Text = "Teleporting..."
+    statusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+    
+    teleportThread = task.spawn(function()
         local char = LP.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         
         if not hrp then
             isTeleporting = false
+            statusLabel.Text = "Character not found!"
             return
         end
 
@@ -68,31 +68,30 @@ local function startTeleport()
             local currentPos = hrp.Position
             local distance = (targetPos - currentPos).Magnitude
             
-            -- If we are within 10 studs of the target, snap directly
             if distance <= 10 then
                 hrp.CFrame = CFrame.new(targetPos)
                 break
             end
             
-            -- Calculate direction and move 10 studs
             local direction = (targetPos - currentPos).Unit
             local newPos = currentPos + (direction * 10)
             
-            -- Teleport 10 studs
             hrp.CFrame = CFrame.new(newPos)
-            
-            -- Wait 500ms before the next chunk
-            task.wait(0.5)
+            task.wait(0.5) -- 500ms
         end
         
         isTeleporting = false
-        print("[Egg TP] Arrived at nest.")
+        statusLabel.Text = "Arrived at Nest!"
+        statusLabel.TextColor3 = Color3.fromRGB(50, 255, 50)
     end)
+    
+    return true
 end
 
-local function stopTeleport()
+local function stopTeleport(statusLabel)
     isTeleporting = false
-    print("[Egg TP] Teleport stopped.")
+    statusLabel.Text = "Stopped."
+    statusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 end
 
 -- ============================================================
@@ -104,8 +103,8 @@ gui.ResetOnSpawn = false
 gui.Parent = CoreGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 200, 0, 100)
-frame.Position = UDim2.new(0.5, -100, 0.5, -50)
+frame.Size = UDim2.new(0, 220, 0, 150)
+frame.Position = UDim2.new(0.5, -110, 0.5, -75)
 frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 frame.BorderSizePixel = 0
 frame.Active = true
@@ -141,48 +140,51 @@ closeCorner.CornerRadius = UDim.new(0, 4)
 closeCorner.Parent = closeBtn
 
 closeBtn.MouseButton1Click:Connect(function()
-    stopTeleport()
+    stopTeleport(gui:FindFirstChild("StatusLabel", true))
     gui:Destroy()
 end)
 
--- Teleport Button
-local tpBtn = Instance.new("TextButton")
-tpBtn.Size = UDim2.new(1, -20, 0, 30)
-tpBtn.Position = UDim2.new(0, 10, 0, 30)
-tpBtn.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
-tpBtn.BorderSizePixel = 0
-tpBtn.Font = Enum.Font.GothamBold
-tpBtn.TextSize = 13
-tpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-tpBtn.Text = "Teleport to Random Nest"
-tpBtn.Parent = frame
+-- Status Label
+local status = Instance.new("TextLabel")
+status.Name = "StatusLabel"
+status.Size = UDim2.new(1, -20, 0, 20)
+status.Position = UDim2.new(0, 10, 0, 25)
+status.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+status.BorderSizePixel = 0
+status.Text = "Ready."
+status.TextColor3 = Color3.fromRGB(200, 200, 200)
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.Parent = frame
 
-local tpCorner = Instance.new("UICorner")
-tpCorner.CornerRadius = UDim.new(0, 4)
-tpCorner.Parent = tpBtn
+-- Toggle Button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -20, 0, 35)
+toggleBtn.Position = UDim2.new(0, 10, 0, 55)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 13
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Text = "Start Teleport"
+toggleBtn.Parent = frame
 
-tpBtn.MouseButton1Click:Connect(function()
-    startTeleport()
-end)
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 4)
+btnCorner.Parent = toggleBtn
 
--- Stop Button
-local stopBtn = Instance.new("TextButton")
-stopBtn.Size = UDim2.new(1, -20, 0, 20)
-stopBtn.Position = UDim2.new(0, 10, 0, 70)
-stopBtn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
-stopBtn.BorderSizePixel = 0
-stopBtn.Font = Enum.Font.GothamBold
-stopBtn.TextSize = 12
-stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-stopBtn.Text = "Stop Teleport"
-stopBtn.Parent = frame
-
-local stopCorner = Instance.new("UICorner")
-stopCorner.CornerRadius = UDim.new(0, 4)
-stopCorner.Parent = stopBtn
-
-stopBtn.MouseButton1Click:Connect(function()
-    stopTeleport()
+toggleBtn.MouseButton1Click:Connect(function()
+    if not isTeleporting then
+        local success = startTeleport(status)
+        if success then
+            toggleBtn.Text = "Stop Teleport"
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
+        end
+    else
+        stopTeleport(status)
+        toggleBtn.Text = "Start Teleport"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
+    end
 end)
 
 print("[Egg TP] Loaded. GUI ready.")
