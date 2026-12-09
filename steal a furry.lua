@@ -1,13 +1,15 @@
 -- ============================================================
--- STEAL A FURRY (10M STUD PLATFORM)
+-- STEAL A FURRY (10M STUD PLATFORM - OPTIMIZED)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local LP = Players.LocalPlayer
+local PlayerGui = LP:WaitForChild("PlayerGui")
 
--- Clean up old GUI if it exists
-local playerGui = LP:WaitForChild("PlayerGui")
-local oldGui = playerGui:FindFirstChild("FurryPlatformGui")
+print("[Steal a Furry] Script started.")
+
+-- Clean up old GUI
+local oldGui = PlayerGui:FindFirstChild("FurryPlatformGui")
 if oldGui then oldGui:Destroy() end
 
 local platformActive = false
@@ -27,6 +29,7 @@ local function spawnPlatform()
     local overlap = 50 
     local gridRadius = 50 -- 100x100 grid = 10,000,000 studs
 
+    local count = 0
     -- Create parts in batches to prevent freezing
     for x = -gridRadius, gridRadius do
         for z = -gridRadius, gridRadius do
@@ -45,19 +48,26 @@ local function spawnPlatform()
             part.TopSurface = Enum.SurfaceType.Smooth
             part.BottomSurface = Enum.SurfaceType.Smooth
             part.Parent = platformFolder
+            
+            count = count + 1
+            -- Yield every 100 parts to prevent game freeze
+            if count % 100 == 0 then
+                task.wait()
+            end
         end
-        task.wait() -- Yield to prevent Roblox from freezing
     end
+    print("[Steal a Furry] Platform generation complete.")
 end
 
 -- ============================================================
 -- GUI
 -- ============================================================
+print("[Steal a Furry] Creating GUI...")
 local gui = Instance.new("ScreenGui")
 gui.Name = "FurryPlatformGui"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = playerGui -- Changed from CoreGui to PlayerGui
+gui.Parent = PlayerGui -- Using PlayerGui to prevent crashes
 
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 200, 0, 80)
@@ -135,4 +145,4 @@ toggleBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-print("[Steal a Furry] Loaded.")
+print("[Steal a Furry] GUI Loaded successfully.")
