@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (PREMIUM UI LOADER - DESTRUCTIBLE)
+-- SEM HUB (XENO STEALTH LOADER)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -14,16 +14,32 @@ local GithubBranch = "main"
 local semGui = nil
 local keybindConnection = nil
 
--- ============================================================
--- GITHUB API FETCHER
--- ============================================================
+-- Xeno-Safe HttpGet
+local function stealthHttpGet(url)
+    -- Try request first to bypass basic logs
+    local req = xeno and xeno.request or request or syn.request or http_request
+    if req then
+        local success, res = pcall(function()
+            return req({Url = url, Method = "GET"})
+        end)
+        if success and res and res.Body then
+            return res.Body
+        end
+    end
+    
+    -- Fallback to standard HttpGet
+    local success, body = pcall(function() return game:HttpGet(url) end)
+    if success then return body end
+    return nil
+end
+
 local function fetchScriptList()
     local url = string.format("https://api.github.com/repos/%s/%s/contents", GithubUser, GithubRepo)
-    local success, body = pcall(function() return game:HttpGet(url) end)
-    if not success or not body then return {} end
+    local body = stealthHttpGet(url)
+    if not body then return {} end
 
-    local success2, data = pcall(function() return HttpService:JSONDecode(body) end)
-    if not success2 or not data then return {} end
+    local success, data = pcall(function() return HttpService:JSONDecode(body) end)
+    if not success or not data then return {} end
 
     local scripts = {}
     for _, item in ipairs(data) do
@@ -35,23 +51,12 @@ local function fetchScriptList()
     return scripts
 end
 
--- ============================================================
--- DOWNLOAD FUNCTION
--- ============================================================
 local function downloadScript(fileName)
     local safeName = string.gsub(fileName, " ", "%%20")
     local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, safeName)
-    
-    local success, body = pcall(function() return game:HttpGet(url) end)
-    if success and body and body ~= "" and not string.find(body, "404: Not Found") then
-        return body
-    end
-    return nil
+    return stealthHttpGet(url)
 end
 
--- ============================================================
--- BEAUTIFUL GUI
--- ============================================================
 local function openMenu()
     if semGui and semGui.Parent then
         semGui:Destroy()
@@ -63,7 +68,7 @@ local function openMenu()
     semGui.ResetOnSpawn = false
     semGui.Parent = LP:WaitForChild("PlayerGui")
     
-    -- Main Background Frame
+    -- Main Frame
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(0, 320, 0, 420)
     frame.Position = UDim2.new(0.5, -160, 0.5, -210)
@@ -137,7 +142,6 @@ local function openMenu()
         TweenService:Create(close, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(200, 60, 60)}):Play()
     end)
     
-    -- THE FIX: Disconnect the keybind and destroy the GUI
     close.MouseButton1Click:Connect(function()
         semGui:Destroy()
         if keybindConnection then
@@ -208,7 +212,17 @@ local function openMenu()
             TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3 = Color3.fromRGB(60, 160, 60)}):Play()
             task.wait(0.2)
             TweenService:Create(btn, TweenInfo.new(0.3), {BackgroundColor3 = Color3.fromRGB(35, 35, 50)}):Play()
-            callback()
+            
+            -- Use Xeno loadstring if available
+            local body = downloadScript(callback)
+            if body then
+                local executorLoadstring = xeno and xeno.loadstring or loadstring
+                local func, err = executorLoadstring(body)
+                if func then
+                    local success, runErr = pcall(func)
+                    if not success then warn("[SemHub] Error: " .. tostring(runErr)) end
+                end
+            end
         end)
         return btn
     end
@@ -227,16 +241,7 @@ local function openMenu()
         emptyLabel.Parent = scroll
     else
         for _, scriptData in ipairs(scripts) do
-            makeBtn(scriptData.name, yOffset, function()
-                local body = downloadScript(scriptData.file)
-                if body then
-                    local func, err = loadstring(body)
-                    if func then
-                        local success, runErr = pcall(func)
-                        if not success then warn("[SemHub] Error in " .. scriptData.name .. ": " .. tostring(runErr)) end
-                    end
-                end
-            end)
+            makeBtn(scriptData.name, yOffset, scriptData.file)
             yOffset = yOffset + 48
         end
     end
@@ -245,7 +250,6 @@ local function openMenu()
     scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
 end
 
--- Bind the key and save the connection so we can disconnect it later
 keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.H then
@@ -253,4 +257,4 @@ keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     end
 end)
 
-print("[SemHub] Premium UI Loaded. Press 'H' to open.")
+print("[SemHub] Stealth Loader Loaded.")
