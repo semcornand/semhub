@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (AUTO-UPDATING LOADER)
+-- SEM HUB (AUTO-UPDATING BULLETPROOF LOADER)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
@@ -7,27 +7,48 @@ local CoreGui = game:GetService("CoreGui")
 -- Configuration
 local GithubUser = "semcornand"
 local GithubRepo = "semhub"
+-- ⚠️ CHANGE THIS TO "master" IF YOUR REPO USES MASTER
 local GithubBranch = "main" 
 local LoaderFile = "loader.lua"
+
+-- ============================================================
+-- BULLETPROOF DOWNLOAD FUNCTION
+-- ============================================================
+local function downloadScript(fileName)
+    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, fileName)
+    
+    -- Try game:HttpGet first (most compatible)
+    local success, body = pcall(function()
+        return game:HttpGet(url)
+    end)
+    
+    -- If HttpGet fails, try request
+    if not success or not body or body == "" or string.find(body, "404: Not Found") then
+        success, body = pcall(function()
+            local req = request or http_request or syn.request
+            if req then
+                local response = req({Url = url, Method = "GET"})
+                return response.Body
+            end
+            return nil
+        end)
+    end
+    
+    return success and body or nil
+end
 
 -- ============================================================
 -- AUTO-UPDATE CHECK
 -- ============================================================
 local function checkForUpdates()
-    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, LoaderFile)
-    local success, response = pcall(function()
-        return request({Url = url, Method = "GET"})
-    end)
-
-    if success and response and (response.Success or response.StatusCode == 200) then
-        if response.Body and #response.Body > 100 then
-            local newFunc = loadstring(response.Body)
-            if newFunc then
-                local oldGui = CoreGui:FindFirstChild("SemHubGui")
-                if oldGui then oldGui:Destroy() end
-                newFunc()
-                return true
-            end
+    local body = downloadScript(LoaderFile)
+    if body and #body > 100 then
+        local newFunc, err = loadstring(body)
+        if newFunc then
+            local oldGui = CoreGui:FindFirstChild("SemHubGui")
+            if oldGui then oldGui:Destroy() end
+            newFunc()
+            return true
         end
     end
     return false
@@ -113,24 +134,22 @@ listLayout.Parent = scrollFrame
 -- ============================================================
 -- SCRIPT LOADING LOGIC
 -- ============================================================
-local function loadScript(scriptName, fileName, destroyHubAfter)
-    local safeName = string.gsub(scriptName, " ", "%%20")
-    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, safeName)
+local function loadScript(fileName, destroyHubAfter)
+    local safeName = string.gsub(fileName, " ", "%%20")
+    local body = downloadScript(safeName)
     
-    local success, response = pcall(function()
-        return request({Url = url, Method = "GET"})
-    end)
-
-    if success and response and (response.Success or response.StatusCode == 200) then
-        local func = loadstring(response.Body)
+    if body then
+        local func, err = loadstring(body)
         if func then
             func()
             if destroyHubAfter then
-                gui:Destroy() -- Closes the hub if requested
+                gui:Destroy()
             end
+        else
+            warn("[SemHub] Syntax error in " .. fileName .. ": " .. tostring(err))
         end
     else
-        warn("[SemHub] Failed to load " .. scriptName)
+        warn("[SemHub] Failed to download " .. fileName)
     end
 end
 
@@ -150,7 +169,7 @@ local function addScriptButton(displayName, fileName, closeHub)
     btnCorner.Parent = btn
 
     btn.MouseButton1Click:Connect(function()
-        loadScript(displayName, fileName, closeHub)
+        loadScript(fileName, closeHub)
     end)
 end
 
@@ -162,3 +181,5 @@ task.spawn(function()
     task.wait(0.1)
     scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
 end)
+
+print("[SemHub] Loaded successfully.")
