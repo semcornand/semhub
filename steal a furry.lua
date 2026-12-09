@@ -1,12 +1,12 @@
 -- ============================================================
--- STEAL A FURRY (10M STUD PLATFORM - OPTIMIZED)
+-- STEAL A FURRY (BACKGROUND PLATFORM SPAWNER)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local LP = Players.LocalPlayer
 local PlayerGui = LP:WaitForChild("PlayerGui")
 
-print("[Steal a Furry] Script started.")
+print("[Steal a Furry] Started.")
 
 -- Clean up old GUI
 local oldGui = PlayerGui:FindFirstChild("FurryPlatformGui")
@@ -15,6 +15,9 @@ if oldGui then oldGui:Destroy() end
 local platformActive = false
 local platformFolder = nil
 
+-- ============================================================
+-- SPAWNER LOGIC (Runs in the background)
+-- ============================================================
 local function spawnPlatform()
     if platformFolder then
         platformFolder:Destroy()
@@ -27,47 +30,45 @@ local function spawnPlatform()
     local centerPos = Vector3.new(-98, 0, -285)
     local partSize = 100000
     local overlap = 50 
-    local gridRadius = 50 -- 100x100 grid = 10,000,000 studs
+    local gridRadius = 20 -- 40x40 grid = 4,000,000 studs (smaller to prevent crashes)
 
-    local count = 0
-    -- Create parts in batches to prevent freezing
-    for x = -gridRadius, gridRadius do
-        for z = -gridRadius, gridRadius do
-            local part = Instance.new("Part")
-            part.Size = Vector3.new(partSize, 5, partSize)
-            
-            local offsetX = x * (partSize - overlap)
-            local offsetZ = z * (partSize - overlap)
-            
-            part.Position = centerPos + Vector3.new(offsetX, 0, offsetZ)
-            
-            part.Anchored = true
-            part.CanCollide = true
-            part.Material = Enum.Material.SmoothPlastic
-            part.Color = Color3.fromRGB(100, 100, 100)
-            part.TopSurface = Enum.SurfaceType.Smooth
-            part.BottomSurface = Enum.SurfaceType.Smooth
-            part.Parent = platformFolder
-            
-            count = count + 1
-            -- Yield every 100 parts to prevent game freeze
-            if count % 100 == 0 then
-                task.wait()
+    task.spawn(function()
+        local count = 0
+        for x = -gridRadius, gridRadius do
+            for z = -gridRadius, gridRadius do
+                local part = Instance.new("Part")
+                part.Size = Vector3.new(partSize, 5, partSize)
+                
+                local offsetX = x * (partSize - overlap)
+                local offsetZ = z * (partSize - overlap)
+                
+                part.Position = centerPos + Vector3.new(offsetX, 0, offsetZ)
+                
+                part.Anchored = true
+                part.CanCollide = true
+                part.Material = Enum.Material.SmoothPlastic
+                part.Color = Color3.fromRGB(100, 100, 100)
+                part.TopSurface = Enum.SurfaceType.Smooth
+                part.BottomSurface = Enum.SurfaceType.Smooth
+                part.Parent = platformFolder
+                
+                count = count + 1
+                if count % 50 == 0 then
+                    task.wait() -- Yield every 50 parts
+                end
             end
         end
-    end
-    print("[Steal a Furry] Platform generation complete.")
+        print("[Steal a Furry] Platform finished spawning.")
+    end)
 end
 
 -- ============================================================
--- GUI
+-- GUI (Loads instantly)
 -- ============================================================
-print("[Steal a Furry] Creating GUI...")
 local gui = Instance.new("ScreenGui")
 gui.Name = "FurryPlatformGui"
 gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = PlayerGui -- Using PlayerGui to prevent crashes
+gui.Parent = PlayerGui
 
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 200, 0, 80)
