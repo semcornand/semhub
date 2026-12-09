@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (XENO-SAFE WITH FLOATING TOGGLE)
+-- SEM HUB (OVERLAPS ESC MENU)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -77,6 +77,7 @@ local function openMenu()
     semGui.Name = "ClientVisuals"
     semGui.ResetOnSpawn = false
     semGui.IgnoreGuiInset = true
+    semGui.DisplayOrder = 999 -- Overlaps ESC menu
     semGui.Parent = LP:WaitForChild("PlayerGui")
     
     -- ============================================================
@@ -165,7 +166,7 @@ local function openMenu()
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.Parent = topBar
 
-    -- Close Button (Hides Menu)
+    -- Close Button
     local close = Instance.new("TextButton")
     close.Size = UDim2.new(0, 28, 0, 28)
     close.Position = UDim2.new(1, -38, 0, 11)
@@ -188,7 +189,6 @@ local function openMenu()
         TweenService:Create(close, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(200, 60, 60)}):Play()
     end)
     
-    -- Toggle Logic
     local function toggleMenu()
         isMenuOpen = not isMenuOpen
         mainFrame.Visible = isMenuOpen
@@ -306,7 +306,7 @@ local function openMenu()
         for _, scriptData in ipairs(scripts) do
             makeBtn(scriptData.name, yOffset, scriptData.file)
             yOffset = yOffset + 48
-            task.wait(0.05) -- Yield to prevent Xeno crash
+            task.wait(0.05)
         end
     end
 
@@ -341,4 +341,4 @@ keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     end
 end)
 
-print("[SemHub] Loaded with Floating Toggle.")
+print("[SemHub] Loaded with ESC Overlap.")
