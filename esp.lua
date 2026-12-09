@@ -1,9 +1,10 @@
 -- ============================================================
--- SILENT ESP (NO GUI, CATCHES ALL BOTS)
+-- SILENT ESP (NO GUI, NO SELF-HIGHLIGHT)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local Camera = Workspace.CurrentCamera
+local LP = Players.LocalPlayer
 
 _G.SemESP_Active = not _G.SemESP_Active
 local espActive = _G.SemESP_Active
@@ -11,7 +12,6 @@ local espActive = _G.SemESP_Active
 _G.SemESP_Highlights = _G.SemESP_Highlights or {}
 local espEntries = _G.SemESP_Highlights
 
--- Cleanup function
 local function clearESP()
     for obj, hl in pairs(espEntries) do
         pcall(function() hl:Destroy() end)
@@ -27,7 +27,7 @@ end
 
 print("[ESP] Turned ON. Scanning for Enemies & Socks...")
 
--- Hidden folder in camera for stealth
+-- Hidden folder in camera
 local stealthFolder = Camera:FindFirstChild("ESP_Highlights")
 if not stealthFolder then
     stealthFolder = Instance.new("Folder")
@@ -43,10 +43,10 @@ local function createHighlight(obj, isSock)
     hl.Name = "SelectionBox"
     
     if isSock then
-        hl.FillColor = Color3.fromRGB(50, 255, 50) -- Green
+        hl.FillColor = Color3.fromRGB(50, 255, 50)
         hl.OutlineColor = Color3.fromRGB(50, 255, 50)
     else
-        hl.FillColor = Color3.fromRGB(255, 50, 50) -- Red
+        hl.FillColor = Color3.fromRGB(255, 50, 50)
         hl.OutlineColor = Color3.fromRGB(255, 50, 50)
     end
     
@@ -71,19 +71,24 @@ local function scanAll()
     end
 
     -- 2. Find Enemies (Red)
-    -- Scans EVERY model in the game
     for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("Model") and obj ~= Players.LocalPlayer.Character then
+        -- Make sure it's a Model and not yourself
+        if obj:IsA("Model") and obj ~= LP.Character and obj ~= LP.Character.Parent then
+            
             local isEnemy = false
             
-            -- Check for Humanoid, Camera, Torso, or Head
-            if obj:FindFirstChildOfClass("Humanoid") 
-            or obj:FindFirstChildOfClass("Camera")
-            or obj:FindFirstChild("Torso") 
-            or obj:FindFirstChild("UpperTorso") 
-            or obj:FindFirstChild("HumanoidRootPart")
-            or obj:FindFirstChild("Head") then
-                isEnemy = true
+            -- Check for Character features
+            local hum = obj:FindFirstChildOfClass("Humanoid")
+            local hrp = obj:FindFirstChild("HumanoidRootPart")
+            local head = obj:FindFirstChild("Head")
+            local torso = obj:FindFirstChild("Torso") or obj:FindFirstChild("UpperTorso")
+            
+            -- If it has a humanoid, a HRP, or a Head/Torso combination
+            if hum or hrp or (head and torso) then
+                -- Prevent highlighting random accessories or tools
+                if obj.Name ~= "Accessory" and not obj:FindFirstChildOfClass("Tool") then
+                    isEnemy = true
+                end
             end
 
             if isEnemy then
