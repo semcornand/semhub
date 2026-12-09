@@ -1,28 +1,27 @@
-
 -- ============================================================
--- SEM HUB (ULTIMATE BULLETPROOF VERSION)
+-- SEM HUB (FIXED CLOSE & DEBOUNCE)
 -- ============================================================
+local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-
--- Safely check if CoreGui works, otherwise use PlayerGui
-local ParentGui
-pcall(function()
-    local test = Instance.new("ScreenGui")
-    test.Parent = CoreGui
-    test:Destroy()
-    ParentGui = CoreGui
-end)
-
-if not ParentGui then
-    ParentGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-    print("[SemHub] CoreGui blocked, using PlayerGui instead.")
-end
+local LP = Players.LocalPlayer
 
 -- Configuration
 local GithubUser = "semcornand"
 local GithubRepo = "semhub"
 local GithubBranch = "main" 
+
+-- Prevent multiple keybinds from stacking up
+if _G.SemHubKeybindConnection then
+    _G.SemHubKeybindConnection:Disconnect()
+end
+
+-- Clean up any existing GUI on injection
+local existingGui = LP:WaitForChild("PlayerGui"):FindFirstChild("SemHubConsole")
+if existingGui then existingGui:Destroy() end
+
+local espEnabled = false
+local espGui = nil
+local espHighlights = {} 
 
 -- ============================================================
 -- DOWNLOAD FUNCTION
@@ -31,134 +30,198 @@ local function downloadScript(fileName)
     local safeName = string.gsub(fileName, " ", "%%20")
     local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, safeName)
     
-    print("[SemHub] Downloading: " .. url)
+    print("------------------------------------------------")
+    print("[SemHub] Fetching: " .. fileName)
     
     local success, body = pcall(function()
         return game:HttpGet(url)
     end)
     
     if success and body and body ~= "" and not string.find(body, "404: Not Found") then
-        print("[SemHub] Download success: " .. fileName)
+        print("[SemHub] SUCCESS: Downloaded " .. fileName)
         return body
     end
     
-    print("[SemHub] Download failed for: " .. fileName)
+    print("[SemHub] ERROR: Failed to download " .. fileName)
     return nil
 end
 
 -- ============================================================
--- GUI CREATION
+-- ESP TOGGLE LOGIC
 -- ============================================================
-local gui = Instance.new("ScreenGui")
-gui.Name = "SemHubGui"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = ParentGui
-
-local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 250, 0, 300) 
-mainFrame.Position = UDim2.new(0.5, -125, 0.5, -150)
-mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.Draggable = true
-mainFrame.Parent = gui
-
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 8)
-corner.Parent = mainFrame
-
-local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, 0, 0, 35)
-topBar.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-topBar.BorderSizePixel = 0
-topBar.Parent = mainFrame
-
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -60, 1, 0)
-title.Position = UDim2.new(0, 10, 0, 0)
-title.BackgroundTransparency = 1
-title.Text = "Sem Hub"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.Font = Enum.Font.GothamBold
-title.TextSize = 14
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Parent = topBar
-
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 25, 0, 25)
-closeBtn.Position = UDim2.new(1, -30, 0, 5)
-closeBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-closeBtn.BorderSizePixel = 0
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 14
-closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-closeBtn.Text = "X"
-closeBtn.Parent = topBar
-
-closeBtn.MouseButton1Click:Connect(function()
-    gui:Destroy()
-end)
-
-local scrollFrame = Instance.new("ScrollingFrame")
-scrollFrame.Size = UDim2.new(1, -20, 1, -50)
-scrollFrame.Position = UDim2.new(0, 10, 0, 45)
-scrollFrame.BackgroundTransparency = 1
-scrollFrame.BorderSizePixel = 0
-scrollFrame.ScrollBarThickness = 4
-scrollFrame.Parent = mainFrame
-
-local listLayout = Instance.new("UIListLayout")
-listLayout.Padding = UDim.new(0, 8)
-listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-listLayout.Parent = scrollFrame
-
--- ============================================================
--- BUTTON LOGIC
--- ============================================================
-local function addScriptButton(displayName, fileName, closeHub)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -5, 0, 35)
-    btn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-    btn.BorderSizePixel = 0
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 13
-    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    btn.Text = displayName
-    btn.Parent = scrollFrame
-
-    local btnCorner = Instance.new("UICorner")
-    btnCorner.CornerRadius = UDim.new(0, 6)
-    btnCorner.Parent = btn
-
-    btn.MouseButton1Click:Connect(function()
-        local body = downloadScript(fileName)
+local function toggleESP()
+    espEnabled = not espEnabled
+    
+    if espEnabled then
+        print("[SemHub] Turning ESP ON...")
+        local body = downloadScript("idk.lua")
+        
         if body then
             local func, err = loadstring(body)
             if func then
-                func()
-                if closeHub then
-                    gui:Destroy()
+                local oldInstanceNew = Instance.new
+                Instance.new = function(class, parent)
+                    local obj = oldInstanceNew(class, parent)
+                    if class == "Highlight" then
+                        table.insert(espHighlights, obj)
+                    end
+                    return obj
+                end
+
+                local success, runErr = pcall(func)
+                Instance.new = oldInstanceNew
+
+                if success then
+                    print("[SemHub] ESP loaded successfully.")
+                else
+                    warn("[SemHub] ESP RUNTIME ERROR: " .. tostring(runErr))
+                    espEnabled = false
                 end
             else
-                warn("[SemHub] Syntax error in " .. fileName .. ": " .. tostring(err))
+                warn("[SemHub] ESP SYNTAX ERROR: " .. tostring(err))
+                espEnabled = false
             end
+        else
+            espEnabled = false
         end
+    else
+        print("[SemHub] Turning ESP OFF...")
+        for _, hl in ipairs(espHighlights) do
+            pcall(function() hl:Destroy() end)
+        end
+        espHighlights = {}
+        print("[SemHub] ESP turned off.")
+    end
+end
+
+-- ============================================================
+-- "STEAL A FURRY" LOADER
+-- ============================================================
+local function runFurry()
+    print("[SemHub] Loading Steal a Furry...")
+    local body = downloadScript("steal a furry.lua") -- Lowercase to match GitHub
+    if body then
+        local func, err = loadstring(body)
+        if func then
+            local success, runErr = pcall(func)
+            if not success then
+                warn("[SemHub] FURRY RUNTIME ERROR: " .. tostring(runErr))
+            end
+        else
+            warn("[SemHub] FURRY SYNTAX ERROR: " .. tostring(err))
+        end
+    end
+end
+
+-- ============================================================
+-- TERMINAL GUI
+-- ============================================================
+local function openMenu()
+    -- If it already exists, just destroy it and stop
+    if espGui and espGui.Parent then
+        espGui:Destroy()
+        espGui = nil
+        return
+    end
+
+    espGui = Instance.new("ScreenGui")
+    espGui.Name = "SemHubConsole"
+    espGui.ResetOnSpawn = false
+    espGui.Parent = LP:WaitForChild("PlayerGui")
+    
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 300, 0, 240)
+    frame.Position = UDim2.new(0.5, -150, 0.5, -120)
+    frame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Draggable = true
+    frame.Parent = espGui
+    
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 30)
+    title.Text = "Sem Hub (Press H to toggle)"
+    title.TextColor3 = Color3.fromRGB(0, 255, 0)
+    title.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+    title.Font = Enum.Font.Code
+    title.TextSize = 14
+    title.Parent = frame
+    
+    local function makeBtn(name, y, callback)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, -20, 0, 30)
+        btn.Position = UDim2.new(0, 10, 0, y)
+        btn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+        btn.Text = "> " .. name
+        btn.TextColor3 = Color3.fromRGB(0, 255, 0)
+        btn.Font = Enum.Font.Code
+        btn.TextSize = 14
+        btn.TextXAlignment = Enum.TextXAlignment.Left
+        btn.Parent = frame
+        
+        btn.MouseButton1Click:Connect(callback)
+        return btn
+    end
+    
+    local espBtn = makeBtn("Toggle ESP", 40, function()
+        toggleESP()
+        if espEnabled then
+            espBtn.Text = "> Toggle ESP [ON]"
+            espBtn.TextColor3 = Color3.fromRGB(0, 255, 0)
+        else
+            espBtn.Text = "> Toggle ESP [OFF]"
+            espBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+        end
+    end)
+    if espEnabled then
+        espBtn.Text = "> Toggle ESP [ON]"
+    else
+        espBtn.Text = "> Toggle ESP [OFF]"
+        espBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+    end
+
+    makeBtn("Load Steal a Furry", 80, runFurry)
+    
+    local closeHubBtn = Instance.new("TextButton")
+    closeHubBtn.Size = UDim2.new(1, -20, 0, 30)
+    closeHubBtn.Position = UDim2.new(0, 10, 0, 120)
+    closeHubBtn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
+    closeHubBtn.Text = "> Close Hub & Destroy UI"
+    closeHubBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeHubBtn.Font = Enum.Font.Code
+    closeHubBtn.TextSize = 14
+    closeHubBtn.TextXAlignment = Enum.TextXAlignment.Left
+    closeHubBtn.Parent = frame
+    
+    closeHubBtn.MouseButton1Click:Connect(function()
+        if espEnabled then toggleESP() end
+        espGui:Destroy()
+        espGui = nil
+        print("[SemHub] Hub closed.")
+    end)
+
+    local close = Instance.new("TextButton")
+    close.Size = UDim2.new(1, -20, 0, 20)
+    close.Position = UDim2.new(0, 10, 1, -30)
+    close.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    close.Text = "Close Menu (or press H)"
+    close.TextColor3 = Color3.fromRGB(255, 255, 255)
+    close.Font = Enum.Font.Code
+    close.TextSize = 12
+    close.Parent = frame
+    
+    close.MouseButton1Click:Connect(function()
+        espGui:Destroy()
+        espGui = nil
     end)
 end
 
--- ADD YOUR SCRIPTS
-addScriptButton("ESP (idk.lua)", "idk.lua", false) 
-addScriptButton("Steal a Furry", "Steal a Furry.lua", true) 
-
--- Safe sizing loop (prevents the GUIListLayout crash)
-task.spawn(function()
-    for i = 1, 5 do
-        task.wait(0.1)
-        pcall(function()
-            scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
-        end)
+-- Bind the key once and save it to a global variable
+_G.SemHubKeybindConnection = UIS.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.H then
+        openMenu()
     end
 end)
 
-print("[SemHub] Loaded successfully.")
+print("[SemHub] Ready. Press 'H' to open the terminal menu.")
