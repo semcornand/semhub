@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (XENO STEALTH LOADER)
+-- SEM HUB (INSTANT OPEN + STEALTH)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -14,9 +14,10 @@ local GithubBranch = "main"
 local semGui = nil
 local keybindConnection = nil
 
--- Xeno-Safe HttpGet
+-- ============================================================
+-- STEALTH HTTP REQUEST
+-- ============================================================
 local function stealthHttpGet(url)
-    -- Try request first to bypass basic logs
     local req = xeno and xeno.request or request or syn.request or http_request
     if req then
         local success, res = pcall(function()
@@ -26,13 +27,14 @@ local function stealthHttpGet(url)
             return res.Body
         end
     end
-    
-    -- Fallback to standard HttpGet
     local success, body = pcall(function() return game:HttpGet(url) end)
     if success then return body end
     return nil
 end
 
+-- ============================================================
+-- GITHUB API FETCHER
+-- ============================================================
 local function fetchScriptList()
     local url = string.format("https://api.github.com/repos/%s/%s/contents", GithubUser, GithubRepo)
     local body = stealthHttpGet(url)
@@ -51,12 +53,18 @@ local function fetchScriptList()
     return scripts
 end
 
+-- ============================================================
+-- DOWNLOAD FUNCTION
+-- ============================================================
 local function downloadScript(fileName)
     local safeName = string.gsub(fileName, " ", "%%20")
     local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, safeName)
     return stealthHttpGet(url)
 end
 
+-- ============================================================
+-- BEAUTIFUL GUI
+-- ============================================================
 local function openMenu()
     if semGui and semGui.Parent then
         semGui:Destroy()
@@ -64,7 +72,7 @@ local function openMenu()
     end
 
     semGui = Instance.new("ScreenGui")
-    semGui.Name = "SemHubPremium"
+    semGui.Name = "ClientVisuals" -- Stealth name
     semGui.ResetOnSpawn = false
     semGui.Parent = LP:WaitForChild("PlayerGui")
     
@@ -213,7 +221,6 @@ local function openMenu()
             task.wait(0.2)
             TweenService:Create(btn, TweenInfo.new(0.3), {BackgroundColor3 = Color3.fromRGB(35, 35, 50)}):Play()
             
-            -- Use Xeno loadstring if available
             local body = downloadScript(callback)
             if body then
                 local executorLoadstring = xeno and xeno.loadstring or loadstring
@@ -250,6 +257,11 @@ local function openMenu()
     scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
 end
 
+-- ============================================================
+-- INSTANT OPEN + KEYBIND
+-- ============================================================
+openMenu() -- Opens instantly on execution
+
 keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.H then
@@ -257,4 +269,4 @@ keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     end
 end)
 
-print("[SemHub] Stealth Loader Loaded.")
+print("[SemHub] Stealth Loader Loaded. (Press H to toggle).")
