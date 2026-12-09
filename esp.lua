@@ -1,24 +1,39 @@
 -- ============================================================
--- UNIVERSAL STEALTH ESP (FIXED)
+-- SILENT ESP (NO GUI, CATCHES ALL BOTS)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local Camera = Workspace.CurrentCamera
-local CoreGui = game:GetService("CoreGui")
 
-local oldGui = CoreGui:FindFirstChild("ClientVisuals")
-if oldGui then oldGui:Destroy() end
+_G.SemESP_Active = not _G.SemESP_Active
+local espActive = _G.SemESP_Active
 
-local espGui = Instance.new("ScreenGui")
-espGui.Name = "ClientVisuals"
-espGui.ResetOnSpawn = false
-espGui.Parent = CoreGui
+_G.SemESP_Highlights = _G.SemESP_Highlights or {}
+local espEntries = _G.SemESP_Highlights
 
-local espActive = false
-local espEntries = {}
-local stealthFolder = Instance.new("Folder")
-stealthFolder.Name = "ESP_Highlights"
-stealthFolder.Parent = Camera
+-- Cleanup function
+local function clearESP()
+    for obj, hl in pairs(espEntries) do
+        pcall(function() hl:Destroy() end)
+    end
+    _G.SemESP_Highlights = {}
+end
+
+if not espActive then
+    clearESP()
+    print("[ESP] Turned OFF.")
+    return
+end
+
+print("[ESP] Turned ON. Scanning for Enemies & Socks...")
+
+-- Hidden folder in camera for stealth
+local stealthFolder = Camera:FindFirstChild("ESP_Highlights")
+if not stealthFolder then
+    stealthFolder = Instance.new("Folder")
+    stealthFolder.Name = "ESP_Highlights"
+    stealthFolder.Parent = Camera
+end
 
 local function createHighlight(obj, isSock)
     if espEntries[obj] then return end
@@ -28,10 +43,10 @@ local function createHighlight(obj, isSock)
     hl.Name = "SelectionBox"
     
     if isSock then
-        hl.FillColor = Color3.fromRGB(50, 255, 50)
+        hl.FillColor = Color3.fromRGB(50, 255, 50) -- Green
         hl.OutlineColor = Color3.fromRGB(50, 255, 50)
     else
-        hl.FillColor = Color3.fromRGB(255, 50, 50)
+        hl.FillColor = Color3.fromRGB(255, 50, 50) -- Red
         hl.OutlineColor = Color3.fromRGB(255, 50, 50)
     end
     
@@ -42,20 +57,10 @@ local function createHighlight(obj, isSock)
     espEntries[obj] = hl
 end
 
-local function clearESP()
-    for obj, hl in pairs(espEntries) do
-        pcall(function() hl:Destroy() end)
-    end
-    espEntries = {}
-    if stealthFolder then
-        stealthFolder:ClearAllChildren()
-    end
-end
-
 local function scanAll()
-    if not espActive then return end
+    if not _G.SemESP_Active then return end
 
-    -- 1. Socks
+    -- 1. Find Socks (Green)
     local socksFolder = Workspace:FindFirstChild("ChristmasSocks")
     if socksFolder then
         for _, obj in ipairs(socksFolder:GetDescendants()) do
@@ -65,86 +70,40 @@ local function scanAll()
         end
     end
 
-    -- 2. Players & Bots (Scans entire Workspace, including nested folders)
+    -- 2. Find Enemies (Red)
+    -- Scans EVERY model in the game
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("Model") and obj ~= Players.LocalPlayer.Character then
-            local isPlayer = false
-            local isBot = false
+            local isEnemy = false
             
-            -- Check for Humanoid or Camera
-            if obj:FindFirstChildOfClass("Humanoid") or obj:FindFirstChildOfClass("Camera") then
-                isPlayer = true
-            end
-            
-            -- Check for Torso, UpperTorso, or HumanoidRootPart
-            if obj:FindFirstChild("Torso") or obj:FindFirstChild("UpperTorso") or obj:FindFirstChild("HumanoidRootPart") then
-                isBot = true
+            -- Check for Humanoid, Camera, Torso, or Head
+            if obj:FindFirstChildOfClass("Humanoid") 
+            or obj:FindFirstChildOfClass("Camera")
+            or obj:FindFirstChild("Torso") 
+            or obj:FindFirstChild("UpperTorso") 
+            or obj:FindFirstChild("HumanoidRootPart")
+            or obj:FindFirstChild("Head") then
+                isEnemy = true
             end
 
-            if isPlayer or isBot then
+            if isEnemy then
                 createHighlight(obj, false)
             end
         end
     end
 end
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 200, 0, 80)
-frame.Position = UDim2.new(0.5, -100, 0.5, -40)
-frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true
-frame.Parent = espGui
+-- Run initial scan
+scanAll()
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 8)
-corner.Parent = frame
-
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -30, 0, 20)
-title.BackgroundTransparency = 1
-title.Text = "Universal ESP"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.Font = Enum.Font.GothamBold
-title.TextSize = 14
-title.Parent = frame
-
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 20, 0, 20)
-closeBtn.Position = UDim2.new(1, -25, 0, 2)
-closeBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-closeBtn.BorderSizePixel = 0
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 12
-closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-closeBtn.Text = "X"
-closeBtn.Parent = frame
-
-local closeCorner = Instance.new("UICorner")
-closeCorner.CornerRadius = UDim.new(0, 4)
-closeCorner.Parent = closeBtn
-
-local toggleBtn = Instance.new("TextButton")
-toggleBtn.Size = UDim2.new(1, -20, 0, 30)
-toggleBtn.Position = UDim2.new(0, 10, 0, 35)
-toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-toggleBtn.BorderSizePixel = 0
-toggleBtn.Font = Enum.Font.GothamBold
-toggleBtn.TextSize = 13
-toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-toggleBtn.Text = "ESP: OFF"
-toggleBtn.Parent = frame
-
-local btnCorner = Instance.new("UICorner")
-btnCorner.CornerRadius = UDim.new(0, 4)
-btnCorner.Parent = toggleBtn
-
+-- Loop to keep finding new enemies
 task.spawn(function()
-    while true do
+    while _G.SemESP_Active do
         task.wait(1)
-        if espActive then
+        if _G.SemESP_Active then
             scanAll()
+            
+            -- Cleanup dead objects
             for obj, hl in pairs(espEntries) do
                 if not obj.Parent then
                     pcall(function() hl:Destroy() end)
@@ -154,24 +113,3 @@ task.spawn(function()
         end
     end
 end)
-
-toggleBtn.MouseButton1Click:Connect(function()
-    espActive = not espActive
-    if espActive then
-        toggleBtn.Text = "ESP: ON"
-        toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 40)
-        scanAll()
-    else
-        toggleBtn.Text = "ESP: OFF"
-        toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-        clearESP()
-    end
-end)
-
-closeBtn.MouseButton1Click:Connect(function()
-    espActive = false
-    clearESP()
-    espGui:Destroy()
-end)
-
-print("[Universal ESP] Loaded.")
