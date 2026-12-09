@@ -1,35 +1,164 @@
--- Inside your loader.lua, near the top
-local espActive = false
+-- ============================================================
+-- SEM HUB (AUTO-UPDATING LOADER)
+-- ============================================================
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
 
--- Update your addScriptButton function to handle toggles
-local function addToggleButton(displayName, fileName)
-    local btn = Instance.new("TextButton")
-    -- ... (same GUI properties as before) ...
-    btn.Text = displayName .. " [OFF]"
-    btn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-    
-    btn.MouseButton1Click:Connect(function()
-        espActive = not espActive
-        
-        if espActive then
-            btn.Text = displayName .. " [ON]"
-            btn.BackgroundColor3 = Color3.fromRGB(40, 180, 40) -- Green
-            
-            -- Load and run the script
-            local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, fileName)
-            pcall(function()
-                local response = request({Url = url, Method = "GET"})
-                if response.Success then
-                    local func = loadstring(response.Body)
-                    if func then func() end
-                end
-            end)
-        else
-            btn.Text = displayName .. " [OFF]"
-            btn.BackgroundColor3 = Color3.fromRGB(30, 30, 40) -- Dark
-            -- Note: To truly "turn off" the ESP, you would need to run a cleanup function
-            -- that destroys the Highlights/Drawings. For simplicity, you can just
-            -- tell the user to re-execute the hub, or add a cleanup script.
+-- Configuration
+local GithubUser = "semcornand"
+local GithubRepo = "semhub"
+local GithubBranch = "main" 
+local LoaderFile = "loader.lua"
+
+-- ============================================================
+-- AUTO-UPDATE CHECK
+-- ============================================================
+local function checkForUpdates()
+    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, LoaderFile)
+    local success, response = pcall(function()
+        return request({Url = url, Method = "GET"})
+    end)
+
+    if success and response and (response.Success or response.StatusCode == 200) then
+        if response.Body and #response.Body > 100 then
+            local newFunc = loadstring(response.Body)
+            if newFunc then
+                local oldGui = CoreGui:FindFirstChild("SemHubGui")
+                if oldGui then oldGui:Destroy() end
+                newFunc()
+                return true
+            end
         end
+    end
+    return false
+end
+
+if checkForUpdates() then return end
+
+-- ============================================================
+-- HUB GUI CREATION
+-- ============================================================
+local gui = Instance.new("ScreenGui")
+gui.Name = "SemHubGui"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 250, 0, 300)
+mainFrame.Position = UDim2.new(0.5, -125, 0.5, -150)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = mainFrame
+
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 35)
+topBar.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+topBar.BorderSizePixel = 0
+topBar.Parent = mainFrame
+
+local topCorner = Instance.new("UICorner")
+topCorner.CornerRadius = UDim.new(0, 8)
+topCorner.Parent = topBar
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Sem Hub"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = topBar
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 25, 0, 25)
+closeBtn.Position = UDim2.new(1, -30, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+closeBtn.BorderSizePixel = 0
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Text = "X"
+closeBtn.Parent = topBar
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 4)
+closeCorner.Parent = closeBtn
+
+closeBtn.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -20, 1, -50)
+scrollFrame.Position = UDim2.new(0, 10, 0, 45)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 4
+scrollFrame.ScrollBarImageColor3 = Color3.fromRGB(100, 100, 100)
+scrollFrame.Parent = mainFrame
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 8)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = scrollFrame
+
+-- ============================================================
+-- SCRIPT LOADING LOGIC
+-- ============================================================
+local function loadScript(scriptName, fileName, destroyHubAfter)
+    local safeName = string.gsub(scriptName, " ", "%%20")
+    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, safeName)
+    
+    local success, response = pcall(function()
+        return request({Url = url, Method = "GET"})
+    end)
+
+    if success and response and (response.Success or response.StatusCode == 200) then
+        local func = loadstring(response.Body)
+        if func then
+            func()
+            if destroyHubAfter then
+                gui:Destroy() -- Closes the hub if requested
+            end
+        end
+    else
+        warn("[SemHub] Failed to load " .. scriptName)
+    end
+end
+
+local function addScriptButton(displayName, fileName, closeHub)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -5, 0, 35)
+    btn.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    btn.BorderSizePixel = 0
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Text = displayName
+    btn.Parent = scrollFrame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = btn
+
+    btn.MouseButton1Click:Connect(function()
+        loadScript(displayName, fileName, closeHub)
     end)
 end
+
+-- ADD YOUR SCRIPTS HERE
+addScriptButton("ESP (idk.lua)", "idk.lua", false) 
+addScriptButton("Steal a Furry", "Steal a Furry.lua", true) 
+
+task.spawn(function()
+    task.wait(0.1)
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
+end)
