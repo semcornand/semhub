@@ -2,11 +2,10 @@
 -- STEALTH CHAMS ESP
 -- ============================================================
 local Workspace = game:GetService("Workspace")
-local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local Camera = Workspace.CurrentCamera
 
--- Create a hidden folder to store highlights so they aren't in Workspace
+-- Create a hidden folder to store highlights
 local stealthFolder = Instance.new("Folder")
 stealthFolder.Name = "ClientVisuals"
 stealthFolder.Parent = Camera
