@@ -1,5 +1,5 @@
 -- ============================================================
--- SEM HUB (INSTANT OPEN + STEALTH)
+-- SEM HUB (XENO-SAFE BEAUTIFUL UI)
 -- ============================================================
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -63,7 +63,7 @@ local function downloadScript(fileName)
 end
 
 -- ============================================================
--- BEAUTIFUL GUI
+-- BEAUTIFUL GUI (OPTIMIZED FOR XENO)
 -- ============================================================
 local function openMenu()
     if semGui and semGui.Parent then
@@ -72,8 +72,9 @@ local function openMenu()
     end
 
     semGui = Instance.new("ScreenGui")
-    semGui.Name = "ClientVisuals" -- Stealth name
+    semGui.Name = "ClientVisuals"
     semGui.ResetOnSpawn = false
+    semGui.IgnoreGuiInset = true
     semGui.Parent = LP:WaitForChild("PlayerGui")
     
     -- Main Frame
@@ -156,7 +157,6 @@ local function openMenu()
             keybindConnection:Disconnect()
             keybindConnection = nil
         end
-        print("[SemHub] Destroyed.")
     end)
 
     -- Script List
@@ -173,6 +173,20 @@ local function openMenu()
     layout.Padding = UDim.new(0, 8)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = scroll
+
+    -- Loading Text
+    local loadingText = Instance.new("TextLabel")
+    loadingText.Size = UDim2.new(1, -10, 0, 30)
+    loadingText.Position = UDim2.new(0, 5, 0, 0)
+    loadingText.Text = "Fetching scripts..."
+    loadingText.TextColor3 = Color3.fromRGB(150, 150, 170)
+    loadingText.BackgroundTransparency = 1
+    loadingText.Font = Enum.Font.Gotham
+    loadingText.TextSize = 14
+    loadingText.Parent = scroll
+
+    -- YIELD so the GUI renders before fetching API
+    task.wait(0.1)
 
     local function makeBtn(name, y, callback)
         local btn = Instance.new("TextButton")
@@ -234,9 +248,9 @@ local function openMenu()
         return btn
     end
 
-    local yOffset = 0
     local scripts = fetchScriptList()
-    
+    loadingText:Destroy() -- Remove loading text
+
     if #scripts == 0 then
         local emptyLabel = Instance.new("TextLabel")
         emptyLabel.Size = UDim2.new(1, -10, 0, 50)
@@ -247,9 +261,13 @@ local function openMenu()
         emptyLabel.TextSize = 14
         emptyLabel.Parent = scroll
     else
+        local yOffset = 0
         for _, scriptData in ipairs(scripts) do
             makeBtn(scriptData.name, yOffset, scriptData.file)
             yOffset = yOffset + 48
+            
+            -- THE FIX: Yield every button creation to prevent Xeno memory crash
+            task.wait(0.05) 
         end
     end
 
@@ -260,7 +278,7 @@ end
 -- ============================================================
 -- INSTANT OPEN + KEYBIND
 -- ============================================================
-openMenu() -- Opens instantly on execution
+openMenu()
 
 keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     if gp then return end
@@ -269,4 +287,4 @@ keybindConnection = UIS.InputBegan:Connect(function(input, gp)
     end
 end)
 
-print("[SemHub] Stealth Loader Loaded. (Press H to toggle).")
+print("[SemHub] Xeno-Safe Loaded.")
