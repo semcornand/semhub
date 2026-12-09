@@ -1,5 +1,5 @@
 -- ============================================================
--- EGG NEST TELEPORTER (10 STUD CHUNKS)
+-- EGG NEST TELEPORTER (TOGGLE SWITCH)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
@@ -10,84 +10,68 @@ local LP = Players.LocalPlayer
 local oldGui = CoreGui:FindFirstChild("EggTeleportGui")
 if oldGui then oldGui:Destroy() end
 
--- State
 local isTeleporting = false
-local teleportThread = nil
-local currentStatus = "Ready."
 
 -- ============================================================
--- GET NEST
+-- GET NEST (No Yielding)
 -- ============================================================
 local function getRandomNestPosition()
-    local success, result = pcall(function()
-        local world = Workspace:WaitForChild("World1", 5) -- Wait up to 5 seconds for it
-        local nestSpawns = world:WaitForChild("NestSpawns", 5)
-        
-        local spawns = nestSpawns:GetChildren()
-        if #spawns == 0 then return nil, "No nests inside NestSpawns" end
-
-        local randomSpawn = spawns[math.random(1, #spawns)]
-        
-        if randomSpawn:IsA("BasePart") then
-            return randomSpawn.Position
-        elseif randomSpawn:IsA("Model") and randomSpawn.PrimaryPart then
-            return randomSpawn.PrimaryPart.Position
-        end
-        return nil, "Nest has no valid Position"
-    end)
+    local world = Workspace:FindFirstChild("World1")
+    if not world then return nil end
     
-    if not success then
-        return nil, "World1 or NestSpawns not found"
+    local nestSpawns = world:FindFirstChild("NestSpawns")
+    if not nestSpawns then return nil end
+
+    local spawns = nestSpawns:GetChildren()
+    if #spawns == 0 then return nil end
+
+    local randomSpawn = spawns[math.random(1, #spawns)]
+    
+    if randomSpawn:IsA("BasePart") then
+        return randomSpawn.Position
+    elseif randomSpawn:IsA("Model") and randomSpawn.PrimaryPart then
+        return randomSpawn.PrimaryPart.Position
     end
     
-    return result
+    return nil
 end
 
 -- ============================================================
--- TELEPORT LOGIC
+-- TOGGLE LOGIC
 -- ============================================================
-local function startTeleport()
-    local targetPos, err = getRandomNestPosition()
+local function toggleTeleport(state)
+    isTeleporting = state
     
-    if not targetPos then
-        currentStatus = "Error: " .. tostring(err)
-        return false
-    end
-
-    isTeleporting = true
-    currentStatus = "Teleporting..."
-    
-    teleportThread = task.spawn(function()
-        local char = LP.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        
-        if not hrp then
-            isTeleporting = false
-            currentStatus = "Character not found!"
-            return
-        end
-
-        while isTeleporting do
-            local currentPos = hrp.Position
-            local distance = (targetPos - currentPos).Magnitude
-            
-            if distance <= 10 then
-                hrp.CFrame = CFrame.new(targetPos)
-                break
+    if isTeleporting then
+        task.spawn(function()
+            while isTeleporting do
+                local targetPos = getRandomNestPosition()
+                
+                if targetPos then
+                    local char = LP.Character
+                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    
+                    if hrp then
+                        -- Teleport in chunks
+                        local currentPos = hrp.Position
+                        while isTeleporting and (targetPos - currentPos).Magnitude > 10 do
+                            local direction = (targetPos - currentPos).Unit
+                            hrp.CFrame = CFrame.new(currentPos + (direction * 10))
+                            task.wait(0.5) -- 500ms delay
+                            currentPos = hrp.Position
+                        end
+                        
+                        -- Snap to final position
+                        if isTeleporting then
+                            hrp.CFrame = CFrame.new(targetPos)
+                        end
+                    end
+                end
+                
+                task.wait(0.5) -- Wait before picking a new nest
             end
-            
-            local direction = (targetPos - currentPos).Unit
-            local newPos = currentPos + (direction * 10)
-            
-            hrp.CFrame = CFrame.new(newPos)
-            task.wait(0.5) 
-        end
-        
-        isTeleporting = false
-        currentStatus = "Arrived!"
-    end)
-    
-    return true
+        end)
+    end
 end
 
 -- ============================================================
@@ -99,8 +83,8 @@ gui.ResetOnSpawn = false
 gui.Parent = CoreGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 220, 0, 150)
-frame.Position = UDim2.new(0.5, -110, 0.5, -75)
+frame.Size = UDim2.new(0, 200, 0, 80)
+frame.Position = UDim2.new(0.5, -100, 0.5, -40)
 frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 frame.BorderSizePixel = 0
 frame.Active = true
@@ -140,58 +124,32 @@ closeBtn.MouseButton1Click:Connect(function()
     gui:Destroy()
 end)
 
--- Status Label
-local statusLabel = Instance.new("TextLabel")
-statusLabel.Size = UDim2.new(1, -20, 0, 20)
-statusLabel.Position = UDim2.new(0, 10, 0, 25)
-statusLabel.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-statusLabel.BorderSizePixel = 0
-statusLabel.Text = currentStatus
-statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-statusLabel.Font = Enum.Font.Gotham
-statusLabel.TextSize = 11
-statusLabel.Parent = frame
-
 -- Toggle Button
 local toggleBtn = Instance.new("TextButton")
-toggleBtn.Size = UDim2.new(1, -20, 0, 35)
-toggleBtn.Position = UDim2.new(0, 10, 0, 55)
-toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
+toggleBtn.Size = UDim2.new(1, -20, 0, 30)
+toggleBtn.Position = UDim2.new(0, 10, 0, 35)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
 toggleBtn.BorderSizePixel = 0
 toggleBtn.Font = Enum.Font.GothamBold
 toggleBtn.TextSize = 13
 toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-toggleBtn.Text = "Start Teleport"
+toggleBtn.Text = "Teleport: OFF"
 toggleBtn.Parent = frame
 
 local btnCorner = Instance.new("UICorner")
 btnCorner.CornerRadius = UDim.new(0, 4)
 btnCorner.Parent = toggleBtn
 
--- The Loop that updates the GUI text
-task.spawn(function()
-    while gui.Parent do
-        statusLabel.Text = currentStatus
-        
-        if isTeleporting then
-            toggleBtn.Text = "Stop Teleport"
-            toggleBtn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
-        else
-            toggleBtn.Text = "Start Teleport"
-            toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
-        end
-        
-        task.wait(0.1)
-    end
-end)
-
 toggleBtn.MouseButton1Click:Connect(function()
     if not isTeleporting then
-        startTeleport()
+        toggleBtn.Text = "Teleport: ON"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 40)
+        toggleTeleport(true)
     else
-        isTeleporting = false
-        currentStatus = "Stopped."
+        toggleBtn.Text = "Teleport: OFF"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+        toggleTeleport(false)
     end
 end)
 
-print("[Egg TP] Loaded. GUI ready.")
+print("[Egg TP] Loaded. Toggle ready.")
