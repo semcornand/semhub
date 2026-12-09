@@ -1,7 +1,10 @@
 -- ============================================================
--- STEAL A FURRY (10x10 PLATFORM AT YOUR POSITION)
+-- STEAL A FURRY (FOLLOWING PLATFORM AT Y=0)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
 
 -- Clean up old GUI if it exists
@@ -10,6 +13,7 @@ if oldGui then oldGui:Destroy() end
 
 local platformActive = false
 local platformFolder = nil
+local followConnection = nil
 
 local function spawnPlatform()
     if platformFolder then
@@ -20,21 +24,8 @@ local function spawnPlatform()
     platformFolder.Name = "FurryPlatform"
     platformFolder.Parent = Workspace
 
-    -- Get the player's current position
-    local char = game.Players.LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    
-    if not hrp then
-        warn("[Steal a Furry] Could not find your character!")
-        return
-    end
-
-    local centerPos = hrp.Position
-    
-    -- Create a single 10x10 stud part
     local part = Instance.new("Part")
     part.Size = Vector3.new(10, 1, 10)
-    part.Position = centerPos
     part.Anchored = true
     part.CanCollide = true
     part.Material = Enum.Material.SmoothPlastic
@@ -43,11 +34,27 @@ local function spawnPlatform()
     part.BottomSurface = Enum.SurfaceType.Smooth
     part.Parent = platformFolder
     
-    print("[Steal a Furry] 10x10 platform spawned at your position.")
+    -- Disconnect previous follow loop if it exists
+    if followConnection then
+        followConnection:Disconnect()
+    end
+    
+    -- Continuously follow the player
+    followConnection = RunService.RenderStepped:Connect(function()
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        
+        if hrp and part.Parent then
+            -- Snap to X and Z, lock Y to 0
+            part.Position = Vector3.new(hrp.Position.X, 0, hrp.Position.Z)
+        end
+    end)
+    
+    print("[Steal a Furry] 10x10 platform now following you at Y=0.")
 end
 
 -- ============================================================
--- GUI (Parented to CoreGui so it always shows)
+-- GUI
 -- ============================================================
 local gui = Instance.new("ScreenGui")
 gui.Name = "FurryPlatformGui"
@@ -93,6 +100,7 @@ closeCorner.Parent = closeBtn
 
 closeBtn.MouseButton1Click:Connect(function()
     gui:Destroy()
+    if followConnection then followConnection:Disconnect() end
     if platformFolder then
         platformFolder:Destroy()
     end
@@ -123,6 +131,10 @@ toggleBtn.MouseButton1Click:Connect(function()
     else
         toggleBtn.Text = "Platform OFF"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+        if followConnection then 
+            followConnection:Disconnect() 
+            followConnection = nil 
+        end
         if platformFolder then
             platformFolder:Destroy()
             platformFolder = nil
