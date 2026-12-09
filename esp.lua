@@ -1,8 +1,9 @@
 -- ============================================================
--- HIGHLIGHT ESP (EGGS & NESTS)
+-- WORKING ESP (EGGS & NESTS)
 -- ============================================================
 local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
 
 local oldGui = CoreGui:FindFirstChild("XenoESP")
 if oldGui then oldGui:Destroy() end
@@ -14,54 +15,74 @@ espGui.Parent = CoreGui
 
 local espActive = false
 local espHighlights = {}
+local updateConnection = nil
 
+-- ============================================================
+-- ESP LOGIC
+-- ============================================================
 local function clearESP()
-    for _, hl in ipairs(espHighlights) do
+    for _, hl in pairs(espHighlights) do
         pcall(function() hl:Destroy() end)
     end
     espHighlights = {}
 end
 
-local function createESP()
-    clearESP()
+local function updateESP()
     if not espActive then return end
+    
+    -- We use a dictionary to track which objects already have highlights
+    local currentObjects = {}
 
     local world = Workspace:FindFirstChild("World1")
     if not world then return end
 
-    -- Highlight Eggs (Red)
+    -- 1. Highlight Eggs (Red)
     local eggsFolder = world:FindFirstChild("Eggs")
     if eggsFolder then
         for _, egg in ipairs(eggsFolder:GetChildren()) do
             if egg:IsA("Model") or egg:IsA("BasePart") then
-                local hl = Instance.new("Highlight")
-                hl.Adornee = egg
-                hl.FillColor = Color3.fromRGB(255, 50, 50)
-                hl.OutlineColor = Color3.fromRGB(255, 50, 50)
-                hl.FillTransparency = 0.5
-                hl.OutlineTransparency = 0
-                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                hl.Parent = egg
-                table.insert(espHighlights, hl)
+                currentObjects[egg] = true
+                if not espHighlights[egg] then
+                    local hl = Instance.new("Highlight")
+                    hl.Adornee = egg
+                    hl.FillColor = Color3.fromRGB(255, 50, 50)
+                    hl.OutlineColor = Color3.fromRGB(255, 50, 50)
+                    hl.FillTransparency = 0.5
+                    hl.OutlineTransparency = 0
+                    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                    hl.Parent = egg
+                    espHighlights[egg] = hl
+                end
             end
         end
     end
 
-    -- Highlight Nests (Green)
+    -- 2. Highlight Nests (Green)
     local nestsFolder = world:FindFirstChild("Nests")
     if nestsFolder then
         for _, nest in ipairs(nestsFolder:GetDescendants()) do
             if nest:IsA("BasePart") and nest.Name == "Part" then
-                local hl = Instance.new("Highlight")
-                hl.Adornee = nest
-                hl.FillColor = Color3.fromRGB(50, 255, 50)
-                hl.OutlineColor = Color3.fromRGB(50, 255, 50)
-                hl.FillTransparency = 0.5
-                hl.OutlineTransparency = 0
-                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                hl.Parent = nest
-                table.insert(espHighlights, hl)
+                currentObjects[nest] = true
+                if not espHighlights[nest] then
+                    local hl = Instance.new("Highlight")
+                    hl.Adornee = nest
+                    hl.FillColor = Color3.fromRGB(50, 255, 50)
+                    hl.OutlineColor = Color3.fromRGB(50, 255, 50)
+                    hl.FillTransparency = 0.5
+                    hl.OutlineTransparency = 0
+                    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                    hl.Parent = nest
+                    espHighlights[nest] = hl
+                end
             end
+        end
+    end
+
+    -- 3. Cleanup old highlights (if object despawned)
+    for obj, hl in pairs(espHighlights) do
+        if not currentObjects[obj] then
+            pcall(function() hl:Destroy() end)
+            espHighlights[obj] = nil
         end
     end
 end
@@ -110,13 +131,13 @@ toggleBtn.MouseButton1Click:Connect(function()
     if espActive then
         toggleBtn.Text = "ESP: ON"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 40)
-        createESP()
         
-        -- Refresh ESP every 5 seconds to catch new eggs spawning
-        task.spawn(function()
+        -- Run update immediately, then loop every second
+        updateESP()
+        updateConnection = task.spawn(function()
             while espActive do
-                task.wait(5)
-                if espActive then createESP() end
+                task.wait(1)
+                updateESP()
             end
         end)
     else
