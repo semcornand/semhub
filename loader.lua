@@ -1,71 +1,61 @@
 -- ============================================================
--- SEM HUB (AUTO-UPDATING BULLETPROOF LOADER)
+-- SEM HUB (ULTIMATE BULLETPROOF VERSION)
 -- ============================================================
-local UIS = game:GetService("UserInputService")
+local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
+
+-- Safely check if CoreGui works, otherwise use PlayerGui
+local ParentGui
+pcall(function()
+    local test = Instance.new("ScreenGui")
+    test.Parent = CoreGui
+    test:Destroy()
+    ParentGui = CoreGui
+end)
+
+if not ParentGui then
+    ParentGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+    print("[SemHub] CoreGui blocked, using PlayerGui instead.")
+end
 
 -- Configuration
 local GithubUser = "semcornand"
 local GithubRepo = "semhub"
--- ⚠️ CHANGE THIS TO "master" IF YOUR REPO USES MASTER
 local GithubBranch = "main" 
-local LoaderFile = "loader.lua"
 
 -- ============================================================
--- BULLETPROOF DOWNLOAD FUNCTION
+-- DOWNLOAD FUNCTION
 -- ============================================================
 local function downloadScript(fileName)
-    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, fileName)
+    local safeName = string.gsub(fileName, " ", "%%20")
+    local url = string.format("https://raw.githubusercontent.com/%s/%s/%s/%s", GithubUser, GithubRepo, GithubBranch, safeName)
     
-    -- Try game:HttpGet first (most compatible)
+    print("[SemHub] Downloading: " .. url)
+    
     local success, body = pcall(function()
         return game:HttpGet(url)
     end)
     
-    -- If HttpGet fails, try request
-    if not success or not body or body == "" or string.find(body, "404: Not Found") then
-        success, body = pcall(function()
-            local req = request or http_request or syn.request
-            if req then
-                local response = req({Url = url, Method = "GET"})
-                return response.Body
-            end
-            return nil
-        end)
+    if success and body and body ~= "" and not string.find(body, "404: Not Found") then
+        print("[SemHub] Download success: " .. fileName)
+        return body
     end
     
-    return success and body or nil
+    print("[SemHub] Download failed for: " .. fileName)
+    return nil
 end
 
 -- ============================================================
--- AUTO-UPDATE CHECK
--- ============================================================
-local function checkForUpdates()
-    local body = downloadScript(LoaderFile)
-    if body and #body > 100 then
-        local newFunc, err = loadstring(body)
-        if newFunc then
-            local oldGui = CoreGui:FindFirstChild("SemHubGui")
-            if oldGui then oldGui:Destroy() end
-            newFunc()
-            return true
-        end
-    end
-    return false
-end
-
-if checkForUpdates() then return end
-
--- ============================================================
--- HUB GUI CREATION
+-- GUI CREATION
 -- ============================================================
 local gui = Instance.new("ScreenGui")
 gui.Name = "SemHubGui"
 gui.ResetOnSpawn = false
-gui.Parent = CoreGui
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = ParentGui
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 250, 0, 300)
+mainFrame.Size = UDim2.new(0, 250, 0, 300) 
 mainFrame.Position = UDim2.new(0.5, -125, 0.5, -150)
 mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 mainFrame.BorderSizePixel = 0
@@ -82,10 +72,6 @@ topBar.Size = UDim2.new(1, 0, 0, 35)
 topBar.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
 topBar.BorderSizePixel = 0
 topBar.Parent = mainFrame
-
-local topCorner = Instance.new("UICorner")
-topCorner.CornerRadius = UDim.new(0, 8)
-topCorner.Parent = topBar
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -60, 1, 0)
@@ -109,10 +95,6 @@ closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closeBtn.Text = "X"
 closeBtn.Parent = topBar
 
-local closeCorner = Instance.new("UICorner")
-closeCorner.CornerRadius = UDim.new(0, 4)
-closeCorner.Parent = closeBtn
-
 closeBtn.MouseButton1Click:Connect(function()
     gui:Destroy()
 end)
@@ -123,7 +105,6 @@ scrollFrame.Position = UDim2.new(0, 10, 0, 45)
 scrollFrame.BackgroundTransparency = 1
 scrollFrame.BorderSizePixel = 0
 scrollFrame.ScrollBarThickness = 4
-scrollFrame.ScrollBarImageColor3 = Color3.fromRGB(100, 100, 100)
 scrollFrame.Parent = mainFrame
 
 local listLayout = Instance.new("UIListLayout")
@@ -132,27 +113,8 @@ listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 listLayout.Parent = scrollFrame
 
 -- ============================================================
--- SCRIPT LOADING LOGIC
+-- BUTTON LOGIC
 -- ============================================================
-local function loadScript(fileName, destroyHubAfter)
-    local safeName = string.gsub(fileName, " ", "%%20")
-    local body = downloadScript(safeName)
-    
-    if body then
-        local func, err = loadstring(body)
-        if func then
-            func()
-            if destroyHubAfter then
-                gui:Destroy()
-            end
-        else
-            warn("[SemHub] Syntax error in " .. fileName .. ": " .. tostring(err))
-        end
-    else
-        warn("[SemHub] Failed to download " .. fileName)
-    end
-end
-
 local function addScriptButton(displayName, fileName, closeHub)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, -5, 0, 35)
@@ -169,17 +131,33 @@ local function addScriptButton(displayName, fileName, closeHub)
     btnCorner.Parent = btn
 
     btn.MouseButton1Click:Connect(function()
-        loadScript(fileName, closeHub)
+        local body = downloadScript(fileName)
+        if body then
+            local func, err = loadstring(body)
+            if func then
+                func()
+                if closeHub then
+                    gui:Destroy()
+                end
+            else
+                warn("[SemHub] Syntax error in " .. fileName .. ": " .. tostring(err))
+            end
+        end
     end)
 end
 
--- ADD YOUR SCRIPTS HERE
+-- ADD YOUR SCRIPTS
 addScriptButton("ESP (idk.lua)", "idk.lua", false) 
 addScriptButton("Steal a Furry", "Steal a Furry.lua", true) 
 
+-- Safe sizing loop (prevents the GUIListLayout crash)
 task.spawn(function()
-    task.wait(0.1)
-    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
+    for i = 1, 5 do
+        task.wait(0.1)
+        pcall(function()
+            scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
+        end)
+    end
 end)
 
 print("[SemHub] Loaded successfully.")
